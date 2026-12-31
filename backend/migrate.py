@@ -32,6 +32,10 @@ def run_migrations(db_url: str) -> None:
                     applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
                 )
             """)
+            # Fresh databases must not expose this ledger over the REST API.
+            # Table owner / service role still bypass RLS, so migrate.py keeps working.
+            cur.execute("ALTER TABLE _migrations ENABLE ROW LEVEL SECURITY")
+            cur.execute("REVOKE ALL ON TABLE _migrations FROM PUBLIC, anon, authenticated")
             conn.commit()
 
             for path in sorted(MIGRATIONS_DIR.glob("*.sql")):

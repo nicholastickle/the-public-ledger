@@ -110,6 +110,8 @@ make reset    # wipe the local database and recreate the empty tables
 
 `backend/migrations/` is the only schema source. The local stack applies those files with `migrate.py`, the same runner production uses. Do not copy them into `supabase/migrations/`.
 
+To apply a new migration on an already-running local stack: `git pull`, then `make migrate`. In local Studio (`http://127.0.0.1:54323`) the `_migrations` table should no longer show as unrestricted after migration 006.
+
 #### Reset the local database
 
 If the local data looks wrong or you want a clean start:
