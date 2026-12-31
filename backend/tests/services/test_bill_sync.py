@@ -65,6 +65,7 @@ async def test_sync_single_bill_upserts_bill_row() -> None:
     assert upserted["short_title"] == "Test Bill"
     assert upserted["is_act"] is False
     assert upserted["current_stage_name"] == "Second Reading"
+    assert upserted["included_session_ids"] == [39]
 
 
 @pytest.mark.asyncio
@@ -93,8 +94,9 @@ async def test_sync_stages_upserts_stage_and_sittings() -> None:
 
 
 @pytest.mark.asyncio
-async def test_sync_all_active_paginates() -> None:
+async def test_sync_all_active_paginates_current_session() -> None:
     service, db, parliament = _make_service()
+    parliament.get_current_session_id.return_value = 40
     # default take=50; totalResults=51 requires 2 pages
     page1 = [_SAMPLE_BILL] * 50
     page2 = [{**_SAMPLE_BILL, "billId": 124}]
@@ -104,9 +106,58 @@ async def test_sync_all_active_paginates() -> None:
     ]
     parliament.get_bill_stages.return_value = []
 
-    await service.sync_all_active()
+    result = await service.sync_all_active()
 
     assert parliament.get_bills.call_count == 2
+    assert parliament.get_bills.call_args_list[0].kwargs["session"] == 40
+    assert result["synced"] == 51
+    assert result["session_id"] == 40
+
+
+@pytest.mark.asyncio
+async def test_sync_all_active_continues_after_one_bill_fails() -> None:
+    service, db, parliament = _make_service()
+    parliament.get_current_session_id.return_value = 40
+    parliament.get_bills.return_value = {
+        "items": [_SAMPLE_BILL, {**_SAMPLE_BILL, "billId": 124}],
+        "totalResults": 2,
+    }
+    parliament.get_bill_stages.side_effect = [Exception("boom"), []]
+
+    result = await service.sync_all_active()
+
+    assert result["failed"] == 1
+    assert result["synced"] == 1
+
+
+@pytest.mark.asyncio
+async def test_get_active_bill_ids_excludes_prior_session_lapsed_bills() -> None:
+    service, db, parliament = _make_service()
+    parliament.get_current_session_id.return_value = 40
+    db.table.return_value.select.return_value.eq.return_value.eq.return_value.is_.return_value.execute.return_value.data = [
+        {"id": 1, "included_session_ids": [40], "introduced_session_id": 40},
+        {"id": 2, "included_session_ids": [39], "introduced_session_id": 39},
+        {"id": 3, "included_session_ids": [39, 40], "introduced_session_id": 39},
+    ]
+
+    ids = await service.get_active_bill_ids()
+    assert ids == [1, 3]
+
+
+@pytest.mark.asyncio
+async def test_reconcile_missing_session_bills_syncs_gaps() -> None:
+    service, db, parliament = _make_service()
+    parliament.get_current_session_id.return_value = 40
+    parliament.list_session_bill_ids.return_value = [10, 20, 30]
+    db.table.return_value.select.return_value.execute.return_value.data = [
+        {"id": 10, "included_session_ids": [40], "introduced_session_id": 40},
+    ]
+    parliament.get_bill.return_value = {**_SAMPLE_BILL, "billId": 20, "introducedSessionId": 40}
+    parliament.get_bill_stages.return_value = []
+
+    result = await service.reconcile_missing_session_bills()
+    assert result["missing"] == [20, 30]
+    assert parliament.get_bill.await_count == 2
 
 
 @pytest.mark.asyncio

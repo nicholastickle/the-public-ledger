@@ -10,6 +10,18 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+async def _current_session_id(request: Request) -> int | None:
+    health = getattr(request.app.state, "sync_health", None)
+    if health is None:
+        return None
+    stored = health.get_state("current_session_id")
+    if isinstance(stored, int):
+        return stored
+    if isinstance(stored, dict) and stored.get("id") is not None:
+        return int(stored["id"])
+    return None
+
+
 class DivisionResult(BaseModel):
     division_id: int
     house: str
@@ -70,6 +82,14 @@ async def list_bills(
 
     if status == "active":
         query = query.eq("is_act", False).eq("is_defeated", False).is_("bill_withdrawn", "null")
+        session_id = await _current_session_id(request)
+        if session_id is not None:
+            # Carry-over bills keep their original introduced_session_id, so
+            # membership is included_session_ids. The introduced_session_id
+            # fallback covers rows not yet backfilled after this column landed.
+            query = query.or_(
+                f"included_session_ids.cs.{{{session_id}}},introduced_session_id.eq.{session_id}"
+            )
     elif status == "completed":
         query = query.eq("is_act", True)
     elif status == "defeated":
@@ -137,14 +157,34 @@ async def get_bill_stages(bill_id: int, request: Request) -> list[dict]:
     return stages
 
 
+async def _run_admin_bill_sync(request: Request) -> None:
+    bill_sync = request.app.state.bill_sync
+    health = getattr(request.app.state, "sync_health", None)
+    run_id = health.start_run("admin_bill_sync") if health is not None else None
+    try:
+        result = await bill_sync.sync_all_active()
+        failed = (result or {}).get("failed") or 0
+        if health is not None:
+            health.finish_run(
+                run_id,
+                success=failed == 0,
+                items_processed=(result or {}).get("synced"),
+                details=result,
+                error=None if failed == 0 else f"{failed} bills failed",
+            )
+    except Exception as exc:
+        logger.exception("Admin bill sync failed")
+        if health is not None:
+            health.finish_run(run_id, success=False, error=str(exc))
+
+
 @router.post("/admin/sync")
 async def trigger_sync(
     request: Request,
     background_tasks: BackgroundTasks,
     _: None = Depends(require_admin_key),
 ) -> dict:
-    bill_sync = request.app.state.bill_sync
-    background_tasks.add_task(bill_sync.sync_all_active)
+    background_tasks.add_task(_run_admin_bill_sync, request)
     return {"message": "Full sync started in background"}
 
 

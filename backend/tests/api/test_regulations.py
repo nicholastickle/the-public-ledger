@@ -14,6 +14,7 @@ _SAMPLE_ROW = {
     "detail_url": "https://www.legislation.gov.uk/uksi/2026/896/made",
     "updated_at": "2026-07-30T00:00:00",
     "paper_number": 896,
+    "parliamentary_process_concluded": True,
 }
 
 
@@ -55,6 +56,14 @@ def test_list_regulations_never_exposes_originating_house_equivalent(test_client
         "id", "title", "enabling_act", "procedure", "laid_date", "made_date",
         "deadline", "status", "house", "last_update", "detail_url", "paper_number",
     }
+
+
+def test_made_negative_with_open_process_is_pending(test_client) -> None:
+    client, app, mock_db = test_client
+    row = {**_SAMPLE_ROW, "parliamentary_process_concluded": False}
+    _setup_list_mock(mock_db, [row])
+    response = client.get("/api/v1/regulations")
+    assert response.json()[0]["status"] == "pending"
 
 
 def test_status_approved_returns_empty_list_not_derivable(test_client) -> None:

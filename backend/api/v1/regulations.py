@@ -24,11 +24,17 @@ def _map_procedure(name: str | None) -> str:
     return "none"
 
 
-def _derive_status(paper_made_date: str | None) -> str:
-    # The SI API exposes no clean boolean for annulled/withdrawn (would require
-    # parsing free-text timeline step names) — not attempted yet, so those two
-    # states never appear here today. See regulation_sync.py.
-    return "made" if paper_made_date else "pending"
+def _derive_status(row: dict) -> str:
+    # Live instruments are those still before Parliament. Made-negative SIs
+    # have a paper_made_date while the prayer window is still open, so
+    # "pending" tracks parliamentary_process_concluded rather than made date.
+    concluded = row.get("parliamentary_process_concluded")
+    if concluded is False:
+        return "pending"
+    if concluded is True:
+        return "made" if row.get("paper_made_date") else "pending"
+    # Pre-migration rows: fall back to the old made-date heuristic.
+    return "made" if row.get("paper_made_date") else "pending"
 
 
 def _derive_house(commons_date: str | None, lords_date: str | None) -> str | None:
@@ -50,7 +56,7 @@ def _to_response(row: dict) -> dict:
         "laid_date": row.get("commons_laying_date") or row.get("lords_laying_date"),
         "made_date": row.get("paper_made_date"),
         "deadline": None,  # not derivable from the SI API — see regulation_sync.py
-        "status": _derive_status(row.get("paper_made_date")),
+        "status": _derive_status(row),
         "house": _derive_house(row.get("commons_laying_date"), row.get("lords_laying_date")),
         "last_update": row.get("updated_at"),
         "detail_url": row.get("detail_url"),
@@ -88,13 +94,14 @@ async def list_regulations(
     db = request.app.state.supabase
     query = db.table("regulations").select(
         "id, title, enabling_act_names, procedure_name, commons_laying_date, "
-        "lords_laying_date, paper_made_date, detail_url, updated_at, paper_number"
+        "lords_laying_date, paper_made_date, detail_url, updated_at, paper_number, "
+        "parliamentary_process_concluded"
     )
 
     if status == "pending":
-        query = query.is_("paper_made_date", "null")
+        query = query.eq("parliamentary_process_concluded", False)
     elif status == "made":
-        query = query.not_.is_("paper_made_date", "null")
+        query = query.eq("parliamentary_process_concluded", True)
     elif status in ("approved", "annulled", "withdrawn"):
         # Not derivable from what the SI API gives us today (see module docstring
         # in regulation_sync.py) — nothing can ever match, so return early.
@@ -120,7 +127,8 @@ async def get_regulation(regulation_id: str, request: Request) -> dict:
         db.table("regulations")
         .select(
             "id, title, enabling_act_names, procedure_name, commons_laying_date, "
-            "lords_laying_date, paper_made_date, detail_url, updated_at"
+            "lords_laying_date, paper_made_date, detail_url, updated_at, "
+            "parliamentary_process_concluded"
         )
         .eq("id", regulation_id)
         .single()
@@ -131,13 +139,33 @@ async def get_regulation(regulation_id: str, request: Request) -> dict:
     return _to_response(result.data)
 
 
+async def _run_admin_regulation_sync(request: Request) -> None:
+    regulation_sync = request.app.state.regulation_sync
+    health = getattr(request.app.state, "sync_health", None)
+    run_id = health.start_run("admin_regulation_sync") if health is not None else None
+    try:
+        live = await regulation_sync.sync_recent()
+        details = await regulation_sync.sync_details()
+        failed = (live or {}).get("failed") or 0
+        if health is not None:
+            health.finish_run(
+                run_id,
+                success=failed == 0,
+                items_processed=(live or {}).get("live"),
+                details={"live": live, "details": details},
+                error=None if failed == 0 else f"{failed} SI upserts failed",
+            )
+    except Exception as exc:
+        logger.exception("Admin regulation sync failed")
+        if health is not None:
+            health.finish_run(run_id, success=False, error=str(exc))
+
+
 @router.post("/admin/regulations/sync")
 async def trigger_regulation_sync(
     request: Request,
     background_tasks: BackgroundTasks,
     _: None = Depends(require_admin_key),
 ) -> dict:
-    regulation_sync = request.app.state.regulation_sync
-    background_tasks.add_task(regulation_sync.sync_recent)
-    background_tasks.add_task(regulation_sync.sync_details)
+    background_tasks.add_task(_run_admin_regulation_sync, request)
     return {"message": "Regulation sync started in background"}
