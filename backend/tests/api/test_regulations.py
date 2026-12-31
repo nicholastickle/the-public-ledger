@@ -1,5 +1,7 @@
 from unittest.mock import MagicMock
 
+from tests.conftest import TEST_ADMIN_API_KEY
+
 
 _SAMPLE_ROW = {
     "id": "ht3Ga2ie",
@@ -95,6 +97,9 @@ def test_trigger_regulation_sync_returns_message(test_client) -> None:
     client, app, mock_db = test_client
     regulation_sync = MagicMock()
     app.state.regulation_sync = regulation_sync
-    response = client.post("/api/v1/admin/regulations/sync")
+    response = client.post(
+        "/api/v1/admin/regulations/sync",
+        headers={"X-Admin-Key": TEST_ADMIN_API_KEY},
+    )
     assert response.status_code == 200
     assert "sync" in response.json()["message"].lower()

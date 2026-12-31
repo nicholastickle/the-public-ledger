@@ -1,7 +1,9 @@
 import logging
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
+
+from core.dependencies import require_admin_key
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +132,11 @@ async def get_regulation(regulation_id: str, request: Request) -> dict:
 
 
 @router.post("/admin/regulations/sync")
-async def trigger_regulation_sync(request: Request, background_tasks: BackgroundTasks) -> dict:
+async def trigger_regulation_sync(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    _: None = Depends(require_admin_key),
+) -> dict:
     regulation_sync = request.app.state.regulation_sync
     background_tasks.add_task(regulation_sync.sync_recent)
     background_tasks.add_task(regulation_sync.sync_details)

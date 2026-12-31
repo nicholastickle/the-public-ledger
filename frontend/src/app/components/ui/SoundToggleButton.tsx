@@ -34,15 +34,20 @@ const FIREWORKS_DURATION_MS = 1000;
 export default function SoundToggleButton({ className = 'sound-toggle' }: Props) {
   const { muted, toggle, fireworksTick } = useSound();
   const [showFireworks, setShowFireworks] = useState(false);
+  const [seenTick, setSeenTick] = useState(fireworksTick);
 
   // fireworksTick starts at 0, which no real finale ever produces, so this
   // skips firing a burst just because the button mounted.
+  if (fireworksTick !== seenTick) {
+    setSeenTick(fireworksTick);
+    setShowFireworks(fireworksTick !== 0);
+  }
+
   useEffect(() => {
-    if (fireworksTick === 0) return;
-    setShowFireworks(true);
+    if (!showFireworks) return;
     const timer = setTimeout(() => setShowFireworks(false), FIREWORKS_DURATION_MS);
     return () => clearTimeout(timer);
-  }, [fireworksTick]);
+  }, [showFireworks, fireworksTick]);
 
   return (
     <button

@@ -1,5 +1,7 @@
 from unittest.mock import MagicMock
 
+from tests.conftest import TEST_ADMIN_API_KEY
+
 
 _SAMPLE_ROW = {
     "id": 123,
@@ -145,6 +147,9 @@ def test_trigger_sync_returns_message(test_client) -> None:
     bill_sync = MagicMock()
     bill_sync.sync_all_active = MagicMock(return_value=None)
     app.state.bill_sync = bill_sync
-    response = client.post("/api/v1/admin/sync")
+    response = client.post(
+        "/api/v1/admin/sync",
+        headers={"X-Admin-Key": TEST_ADMIN_API_KEY},
+    )
     assert response.status_code == 200
     assert "sync" in response.json()["message"].lower()

@@ -61,6 +61,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.get("/health")
+async def health_root() -> dict:
+    """Lightweight probe for Fly.io / Docker. Same payload as /api/v1/health."""
+    return {"status": "ok"}
+
+
 app.include_router(health.router, prefix="/api/v1")
 app.include_router(bills.router, prefix="/api/v1")
 app.include_router(regulations.router, prefix="/api/v1")

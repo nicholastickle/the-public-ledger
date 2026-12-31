@@ -47,6 +47,8 @@ __pycache__/
 *.py[cod]
 *.pyo
 .pytest_cache/
+.venv/
+venv/
 
 # Large video assets — add locally, do not commit
 frontend/public/videos/*.mp4

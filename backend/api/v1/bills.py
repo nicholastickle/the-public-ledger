@@ -1,7 +1,9 @@
 import logging
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
+
+from core.dependencies import require_admin_key
 
 logger = logging.getLogger(__name__)
 
@@ -136,7 +138,11 @@ async def get_bill_stages(bill_id: int, request: Request) -> list[dict]:
 
 
 @router.post("/admin/sync")
-async def trigger_sync(request: Request, background_tasks: BackgroundTasks) -> dict:
+async def trigger_sync(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    _: None = Depends(require_admin_key),
+) -> dict:
     bill_sync = request.app.state.bill_sync
     background_tasks.add_task(bill_sync.sync_all_active)
     return {"message": "Full sync started in background"}
@@ -144,7 +150,10 @@ async def trigger_sync(request: Request, background_tasks: BackgroundTasks) -> d
 
 @router.post("/admin/sync/{bill_id}")
 async def trigger_bill_sync(
-    bill_id: int, request: Request, background_tasks: BackgroundTasks
+    bill_id: int,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    _: None = Depends(require_admin_key),
 ) -> dict:
     bill_sync = request.app.state.bill_sync
     division_sync = request.app.state.division_sync

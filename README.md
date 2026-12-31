@@ -38,7 +38,7 @@ The original publication eventually folded in the late 20th century, unable to a
 ## Tech Stack
 
 - **Frontend** — Next.js 16 (App Router), TypeScript, Tailwind CSS v4, hosted on Vercel
-- **Backend** — FastAPI (Python 3.12), APScheduler for background sync jobs
+- **Backend** — FastAPI (Python 3.12), APScheduler for background sync jobs, hosted on Fly.io (London)
 - **Database** — Supabase (Postgres + Auth), provisioned via the Vercel Marketplace integration
 - **Data** — UK Parliament Bills API, Commons Votes API, Lords Votes API, Statutory Instruments API (all public, no key required)
 
@@ -76,6 +76,41 @@ cd backend
 export SUPABASE_DB_URL="<POSTGRES_URL_NON_POOLING value>"
 python -m migrate
 ```
+
+Admin/sync endpoints (`POST /api/v1/admin/*`) require the `X-Admin-Key` header matching `ADMIN_API_KEY` in `backend/.env`.
+
+### Deploying the backend (Fly.io)
+
+The API runs on Fly.io in London (`lhr`) as **one always-on machine**. APScheduler lives in the API process, so do not scale above one machine until the scheduler is split out — extra machines would duplicate the 5/30 min and nightly sync jobs.
+
+One-time setup (owner):
+
+1. Create a [Fly.io](https://fly.io) account and install [`flyctl`](https://fly.io/docs/flyctl/install/).
+2. From `backend/`: `fly apps create the-public-ledger-api` (or rename `app` in `backend/fly.toml` first).
+3. Set Fly secrets (never commit these):
+
+```bash
+cd backend
+fly secrets set \
+  SUPABASE_URL="..." \
+  SUPABASE_SERVICE_ROLE_KEY="..." \
+  SUPABASE_DB_URL="..." \
+  ADMIN_API_KEY="..." \
+  CORS_ORIGINS='["https://your-frontend.example"]' \
+  ENVIRONMENT="production"
+```
+
+4. Create a Fly deploy token (`fly tokens create deploy`) and add it to the GitHub repo as the Actions secret `FLY_API_TOKEN`.
+5. Point the Vercel frontend `BACKEND_URL` at the Fly app URL (e.g. `https://the-public-ledger-api.fly.dev`).
+
+After that, a push to `main` that touches `backend/**` runs `.github/workflows/deploy-backend.yml` (`flyctl deploy --remote-only`). Migrations run first as the Fly `release_command` (`python migrate.py`). You can also deploy by hand from `backend/` with `fly deploy`.
+
+Required secrets:
+
+| Where | Name |
+|---|---|
+| GitHub Actions | `FLY_API_TOKEN` |
+| Fly.io | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`, `ADMIN_API_KEY`, `CORS_ORIGINS`, `ENVIRONMENT` |
 
 ## Contributing
 
