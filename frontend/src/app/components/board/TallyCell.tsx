@@ -43,7 +43,7 @@ export function GovTallyCell({ gov, revealed, forLabel, againstLabel }: CellProp
   }
   if (gov.status === 'nod') {
     return (
-      <span className="tally-cell__nod font-mono" title="Agreed without a division">
+      <span className="tally-cell__nod font-mono" title="Agreed without a vote">
         Nod
       </span>
     );

@@ -42,8 +42,12 @@ class StageDetail(BaseModel):
     sort_order: int | None
     last_update: str | None
     sittings: list[str]
-    # Empty ⇒ the stage was agreed without a division ("on the nod").
     divisions: list[DivisionResult]
+    # null = division search has not completed for this stage yet.
+    # "division" = at least one division is stored.
+    # "no_division" = searched and agreed without a vote.
+    division_outcome: str | None = None
+    agreed_without_vote: bool = False
 
 
 class BillSummary(BaseModel):
@@ -134,7 +138,8 @@ async def get_bill_stages(bill_id: int, request: Request) -> list[dict]:
     result = (
         db.table("bill_stages")
         .select(
-            "id, stage_name, house, sort_order, last_update, bill_stage_sittings(sitting_date), "
+            "id, stage_name, house, sort_order, last_update, division_outcome, "
+            "bill_stage_sittings(sitting_date), "
             "parliamentary_divisions(division_id, house, division_date, title, "
             "aye_count, no_count, content_count, not_content_count, did_pass, division_number)"
         )
@@ -145,6 +150,10 @@ async def get_bill_stages(bill_id: int, request: Request) -> list[dict]:
 
     stages = []
     for row in result.data or []:
+        divisions = row.get("parliamentary_divisions") or []
+        outcome = row.get("division_outcome")
+        if divisions and outcome != "division":
+            outcome = "division"
         stages.append({
             "id": row["id"],
             "stage_name": row.get("stage_name"),
@@ -152,7 +161,9 @@ async def get_bill_stages(bill_id: int, request: Request) -> list[dict]:
             "sort_order": row.get("sort_order"),
             "last_update": row.get("last_update"),
             "sittings": [s["sitting_date"] for s in row.get("bill_stage_sittings") or []],
-            "divisions": row.get("parliamentary_divisions") or [],
+            "divisions": divisions,
+            "division_outcome": outcome,
+            "agreed_without_vote": outcome == "no_division" and not divisions,
         })
     return stages
 
@@ -163,6 +174,12 @@ async def _run_admin_bill_sync(request: Request) -> None:
     run_id = health.start_run("admin_bill_sync") if health is not None else None
     try:
         result = await bill_sync.sync_all_active()
+        division_sync = request.app.state.division_sync
+        for bill_id in await bill_sync.get_active_bill_ids():
+            try:
+                await division_sync.sync_divisions_for_bill(bill_id)
+            except Exception:
+                logger.exception("Division sync failed for bill %d during admin sync", bill_id)
         failed = (result or {}).get("failed") or 0
         if health is not None:
             health.finish_run(
