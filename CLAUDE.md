@@ -68,6 +68,8 @@ the-public-ledger/
 │   ├── services/         # Business logic — one class per domain
 │   ├── migrations/       # SQL files: 001_description.sql, 002_…, etc.
 │   ├── tests/            # Python unit + integration tests
+│   ├── Dockerfile        # Production image (Python 3.12, uvicorn)
+│   ├── fly.toml          # Fly.io — London, single always-on machine
 │   └── requirements.txt
 ├── CLAUDE.md / README.md / DESIGN.md / TODO.md   # Repo-level docs — not inside either half
 └── .husky/               # Git hooks — repo-root-relative; pre-commit `cd`s into frontend/
@@ -96,7 +98,7 @@ FastAPI + Python 3.12, async throughout. All business logic lives in `backend/se
 - **Dependency injection:** FastAPI `Depends()` for auth and rate-limiting; services are initialised once in `main.py` startup and stored on `app.state`.
 - **Non-blocking writes:** use `asyncio.create_task()` for fire-and-forget DB persistence in the hot path — do not `await` them.
 - **Migrations:** numbered SQL files in `backend/migrations/` (e.g. `001_initial_schema.sql`). Migrations run as a dedicated step before the server starts — not in the lifespan handler — to avoid races when multiple instances restart simultaneously. On Fly.io, wire this up as a `release_command`. Next migration number: 006.
-- **Admin routes:** require `is_admin=True` on the user row — no middleware flag.
+- **Admin routes:** `POST /api/v1/admin/*` require an `X-Admin-Key` header matching `ADMIN_API_KEY` (constant-time compare). Missing header → 401; wrong key or unset `ADMIN_API_KEY` → 403. Fail closed if the env var is unset, including in production.
 - **Error handling:** `HTTPException` for client errors; `logger.exception()` for unexpected errors; Sentry for production tracking.
 - **New API endpoint checklist:** add router file in `api/v1/`, Pydantic models in the same file, register router in `main.py`, add service method in `services/`, add migration if schema changes.
 
@@ -124,7 +126,7 @@ The FastAPI backend lives entirely in `backend/`. Next.js API routes (`frontend/
 |---|---|
 | `backend/main.py` | FastAPI app factory, lifespan handler, router registration |
 | `backend/core/config.py` | `Settings` class (Pydantic BaseSettings) — single source for all env vars |
-| `backend/core/dependencies.py` | `get_current_user`, rate-limit `Depends()` helpers |
+| `backend/core/dependencies.py` | `get_current_user`, `require_admin_key`, rate-limit `Depends()` helpers |
 | `backend/api/v1/` | Route handlers — one file per resource (e.g. `auth.py`, `documents.py`) |
 | `backend/services/` | Business logic classes — one file per domain |
 | `backend/migrations/` | Numbered SQL files: `001_description.sql`, `002_…` |
@@ -192,21 +194,24 @@ Chrome for Testing is wired via `PUPPETEER_EXECUTABLE_PATH` in `.mcp.json`. On m
 
 ## Infrastructure
 
-Frontend runs on Vercel (pushing to `main` triggers a production deploy; PR branches get previews). Backend runs as a separate service — hosting TBD (Fly.io is the default choice; update this section once decided).
+Frontend runs on Vercel (pushing to `main` triggers a production deploy; PR branches get previews). Backend is hosted on Fly.io in the London region (`lhr`), as a single always-on machine (`backend/fly.toml`, `backend/Dockerfile`). APScheduler runs in-process, so the app must stay at one machine until the scheduler is split out — a second machine would duplicate the 5/30 min and nightly sync jobs.
 
-When hosting on Fly.io, run migrations as a release command so they complete before any new instance starts:
+Migrations run as a Fly.io release command so they complete before any new instance starts:
 
 ```toml
-# fly.toml
+# backend/fly.toml
 [deploy]
-  release_command = "python -m backend.migrate"
+  release_command = "python migrate.py"
 ```
+
+CI (`.github/workflows/ci.yml`) runs frontend lint/type-check/tests/build, backend pytest, and a backend Docker image build on every PR and push to `main`. Backend production deploys run from `.github/workflows/deploy-backend.yml` on push to `main` that touches `backend/**` (or via `workflow_dispatch`), using the `FLY_API_TOKEN` GitHub Actions secret.
 
 | Service | Purpose | Key env vars |
 |---|---|---|
 | Vercel | Frontend hosting + CI/CD | — |
+| Fly.io | Backend hosting — London (`lhr`), one always-on `shared-cpu-1x` / 512MB machine. Health check: `GET /health`. Keep `min_machines_running = 1` and `auto_stop_machines = "off"`. | `FLY_API_TOKEN` (GitHub Actions secret, not a runtime env var) |
 | Supabase | Postgres database + Auth — provisioned via the Vercel Marketplace integration (`vercel integration add supabase`), which auto-injects env vars into the linked Vercel project | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY` (backend-only, used by ad-hoc scripts to sign in a test user), `SUPABASE_DB_URL` (migrations only — deployment secret, not in `.env`; use the non-pooling connection string) |
-| FastAPI (backend) | Python API server — APScheduler runs: bill RSS poll + division sync (every 5 min), regulation sync (every 30 min — no RSS-equivalent exists for statutory instruments, see `regulation_sync.py`), nightly full bill + division sync (02:00) | `ENVIRONMENT`, `CORS_ORIGINS` |
+| FastAPI (backend) | Python API server — APScheduler runs: bill RSS poll + division sync (every 5 min), regulation sync (every 30 min — no RSS-equivalent exists for statutory instruments, see `regulation_sync.py`), nightly full bill + division sync (02:00) | `ENVIRONMENT`, `CORS_ORIGINS`, `ADMIN_API_KEY`, `PORT` (optional; Docker/Fly default 8080) |
 | UK Parliament APIs | Bills, stages, Commons/Lords divisions, Statutory Instruments — public REST APIs, no key required | — |
 
 [Expand this table as services are added — include storage, email, analytics once wired up.]

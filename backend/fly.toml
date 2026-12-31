@@ -1,0 +1,36 @@
+# Fly.io config for The Public Ledger API.
+# Rename `app` if the Fly app is created under a different name.
+#
+# APScheduler runs in-process (5 min / 30 min / nightly jobs). Keep exactly
+# ONE machine running: more than one would duplicate those scheduled jobs
+# until the scheduler is split into its own process.
+app = "the-public-ledger-api"
+primary_region = "lhr"
+
+[build]
+
+[deploy]
+  release_command = "python migrate.py"
+
+[env]
+  ENVIRONMENT = "production"
+  PORT = "8080"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "15s"
+    method = "GET"
+    timeout = "5s"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
