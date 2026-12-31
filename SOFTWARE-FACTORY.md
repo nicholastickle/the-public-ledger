@@ -21,7 +21,7 @@ Two tables follow:
 |---|---|---|
 | **Design** | Ideation, feature planning, and UX/UI specs against `DESIGN.md`'s token system (colour, typography, spacing, elevation). AI-assisted brainstorming for feature ideas and copy. | AI tools (e.g. Claude) for brainstorming and drafting; Figma (or equivalent) for mockups; all UI decisions must trace back to a token in `DESIGN.md` — no ad-hoc values. |
 | **Specification** | Define user stories, technical requirements, and architecture before code is written. Cross-cutting changes (new tables, new env vars, new services) get a short design note. | Shared doc tool (Notion/Confluence, or a `TODO.md` / issue in this repo for smaller items); architecture decisions that touch `backend/core/config.py`, migrations, or infra get called out explicitly. |
-| **Local Development** | Run the full stack locally: Next.js 16 frontend, FastAPI backend, and a local Supabase instance. A backend `Dockerfile` exists for production-like runs; Compose wiring the three services together is still target state. | `cd frontend && npm run dev`; `cd backend && python -m uvicorn main:app --reload`; `docker build` from `backend/` using `backend/Dockerfile`; `.env.example` files in each half kept current. *(Docker Compose file not yet present in this repo — target state.)* |
+| **Local Development** | Run the full stack locally: Next.js 16 frontend, FastAPI backend, and a local Supabase instance via the Supabase CLI (Docker). Schema comes from `backend/migrations` through `migrate.py`. | `make setup` then `make dev`; `make stop` / `make reset` / `make seed`; `.env.example` files point at localhost. See README → Local development. |
 | **Version Control** | All work happens on feature branches off `main`; PRs required before merge. | Git + GitHub; branch-per-feature workflow (`claude/<slug>` / `feature/<slug>`); PR review before merge to `main`. |
 | **CI/CD Pipeline** | Automated checks run on every push and PR: lint, type-check, unit tests (frontend + backend), and a build step. On merge to `main`, the frontend deploys automatically via Vercel; backend deploy is triggered separately. | GitHub Actions (`.github/workflows/ci.yml`): `npm run lint`, `npm run type-check`, `npm run test:run` (frontend, Vitest — also enforced locally by the Husky pre-commit hook), `python -m pytest tests/ -q` (backend); Docker image build for the backend. Push to Fly.io via `.github/workflows/deploy-backend.yml` when `backend/**` lands on `main`. |
 | **Staging Environment** | Deploy merged changes to an isolated environment with its own database before they reach production, and run integration/E2E tests against it. | Vercel preview deployments (automatic per-PR) cover the frontend today; a dedicated Fly.io staging app + separate Supabase project for the backend is target state, not yet provisioned. |
@@ -40,7 +40,7 @@ process rather than replacing it.
 |---|---|---|---|
 | **Design** | Ideation, feature planning, and UX/UI specs, still governed by `DESIGN.md`'s token system as the single source of truth for colour/type/spacing/elevation. | AI tools for brainstorming; Figma for web layouts and component states. | Same AI-assisted ideation; Figma (or Adobe XD) for native layouts — touch targets, platform navigation patterns, safe areas — mapped back to the shared design tokens where they apply. |
 | **Specification** | User stories, technical requirements, and architecture, documented before build starts. | Shared doc (Notion/Confluence or in-repo `TODO.md` / issues). | Same document, extended with mobile-specific user journeys (offline behaviour, push notifications, deep links, app-store review constraints). |
-| **Local Development** | Run the stack locally against a shared backend/API surface. | Docker Compose: Next.js frontend + FastAPI backend + local Supabase. | React Native (Expo) dev client or simulator, pointed at the same local FastAPI backend/Supabase instance used by web — no separate mobile backend. |
+| **Local Development** | Run the stack locally against a shared backend/API surface. | `make dev`: Next.js frontend + FastAPI backend + local Supabase CLI stack. | React Native (Expo) dev client or simulator, pointed at the same local FastAPI backend/Supabase instance used by web — no separate mobile backend. |
 | **Version Control** | Single repo, feature-branch workflow, PR review before merge. | Git + GitHub, feature branches off `main`. | Same repository and workflow; mobile work lives in its own feature branches (e.g. `mobile/<slug>`), reviewed the same way as web PRs. |
 | **CI/CD Pipeline** | Automated lint/type-check/test on every push; build artifacts produced per platform. | GitHub Actions: lint, type-check, Vitest, pytest, Docker build, push to Fly.io. | GitHub Actions + Expo Application Services (EAS) or Fastlane: run mobile unit tests, build signed iOS/Android binaries, publish to internal simulators/test devices. |
 | **Staging Environment** | Deploy to an isolated environment with its own database for integration testing before production. | Vercel preview deployments per PR; Fly.io staging app + separate Supabase project (target state). | EAS/Fastlane internal distribution builds (TestFlight internal testing / Play Console internal track), or on-device testing against the Fly.io staging backend. |
@@ -57,10 +57,10 @@ process rather than replacing it.
 - **Design tokens are the contract.** `DESIGN.md` stays the single source of truth for visual
   decisions; a mobile design pass extends it (native navigation, touch targets) rather than
   forking it.
-- **Stages marked "target state"** (Docker Compose file, Fly.io staging environment, Grafana
-  dashboard, anything mobile) don't exist in this repo yet. Building them out is tracked in
-  `TODO.md` as it happens — update this document alongside any change that lands one of them, per
-  the "keep docs in sync" rule in `CLAUDE.md`.
+- **Stages marked "target state"** (Fly.io staging environment, Grafana dashboard, anything
+  mobile) don't exist in this repo yet. Building them out is tracked in `TODO.md` as it happens —
+  update this document alongside any change that lands one of them, per the "keep docs in sync"
+  rule in `CLAUDE.md`.
 - **Now in the repo:** backend `Dockerfile` + `.dockerignore`, `backend/fly.toml`, GitHub Actions
-  CI, and the Fly.io backend deploy workflow. Docker Compose and a dedicated staging environment
-  remain target state.
+  CI, the Fly.io backend deploy workflow, and a local Supabase + `make dev` workflow. A dedicated
+  staging environment remains target state.

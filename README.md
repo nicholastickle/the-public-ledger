@@ -42,42 +42,86 @@ The original publication eventually folded in the late 20th century, unable to a
 - **Database** — Supabase (Postgres + Auth), provisioned via the Vercel Marketplace integration
 - **Data** — UK Parliament Bills API, Commons Votes API, Lords Votes API, Statutory Instruments API (all public, no key required)
 
-### Running locally
+### Local development
 
-Frontend and backend are separate servers — run each in its own terminal. You'll need `frontend/.env.local` and `backend/.env` set up first; see `frontend/.env.example` and `backend/.env.example` for what's required (both pull from the same Supabase project — `vercel env pull` at the repo root gets you the values).
+Use this when you want to run and test the whole app on your own computer. Local development uses a **local** database. It does not talk to the live site, the live Fly backend, or the production Supabase project.
 
-**Backend** (FastAPI, `localhost:8000`)
+#### What you need to install (Mac)
 
-```bash
-cd backend
-
-# First time only — create the virtualenv and install dependencies
-python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
-
-# Every time — activate the venv, then start the server
-source .venv/bin/activate
-python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
-```
-
-**Frontend** (Next.js, `localhost:3000`)
+1. **Homebrew** — the Mac package manager. If you do not already have it, paste this into Terminal:
 
 ```bash
-cd frontend
-npm install   # first time only
-npm run dev
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 ```
 
-Visit `http://localhost:3000` — it talks to the backend automatically via `BACKEND_URL` (defaults to `http://localhost:8000`), which in turn reads from the live Supabase database.
+2. **Docker Desktop** — runs the local database. Install from [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/), open the app, and wait until it says Docker is running.
 
-**Migrations** — only needed after adding/changing a file in `backend/migrations/`. Requires `SUPABASE_DB_URL`, the direct/non-pooling connection string (not the same one the frontend uses) — get it from `POSTGRES_URL_NON_POOLING` in `vercel env pull`'s output, exported as a real env var rather than kept in `backend/.env`:
+3. **The rest of the tools:**
 
 ```bash
-cd backend
-export SUPABASE_DB_URL="<POSTGRES_URL_NON_POOLING value>"
-python -m migrate
+brew install supabase/tap/supabase python@3.12 node git
 ```
 
-Admin/sync endpoints (`POST /api/v1/admin/*`) require the `X-Admin-Key` header matching `ADMIN_API_KEY` in `backend/.env`.
+You also need `make`, which comes with Apple's Command Line Tools (`xcode-select --install` if `make` is missing).
+
+#### First-time setup
+
+In Terminal, go to the project folder, then run:
+
+```bash
+make setup
+```
+
+That installs the Python and JavaScript packages, copies the example env files, starts a local Supabase database in Docker, and creates the tables. The first run can take several minutes while Docker downloads images.
+
+#### Daily workflow
+
+1. Create a branch for your change (`git checkout -b my-change`).
+2. Start everything:
+
+```bash
+make dev
+```
+
+3. Open [http://localhost:3000](http://localhost:3000). The first start also pulls current UK Parliament bills and regulations into your local database so the pages are not empty. That sync can take a few minutes.
+4. When you are finished:
+
+```bash
+make stop
+```
+
+5. Open a pull request. GitHub runs the automated checks, and Vercel builds a preview of the frontend. After review, merging to `main` is what updates production (Vercel for the site, Fly.io for the backend).
+
+Useful addresses while it is running:
+
+| What | Address |
+|---|---|
+| Website | http://localhost:3000 |
+| Backend health check | http://localhost:8000/health |
+| Local Supabase Studio (database browser) | http://127.0.0.1:54323 |
+
+Other commands:
+
+```bash
+make seed     # pull Parliament data into the local database again
+make migrate  # apply new files from backend/migrations/
+make reset    # wipe the local database and recreate the empty tables
+```
+
+`backend/migrations/` is the only schema source. The local stack applies those files with `migrate.py`, the same runner production uses. Do not copy them into `supabase/migrations/`.
+
+#### Reset the local database
+
+If the local data looks wrong or you want a clean start:
+
+```bash
+make reset
+make dev
+```
+
+`make reset` deletes local data only. It does not touch production.
+
+The example env files (`backend/.env.example` and `frontend/.env.example`) already point at localhost. `make dev` refreshes the local Supabase keys for you. Do not paste production keys into those files.
 
 ### Deploying the backend (Fly.io)
 

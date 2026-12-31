@@ -54,3 +54,8 @@ venv/
 frontend/public/videos/*.mp4
 frontend/public/videos/*.webm
 frontend/public/videos/*.mov
+
+# Local Supabase / make dev state
+.local-dev/
+supabase/.temp/
+supabase/.branches/
