@@ -51,5 +51,18 @@ if __name__ == "__main__":
     if not db_url:
         logger.error("SUPABASE_DB_URL environment variable not set")
         sys.exit(1)
-    run_migrations(db_url)
+    try:
+        run_migrations(db_url)
+    except psycopg2.Error as exc:
+        # Never log the exception text: psycopg2 errors can echo the DSN,
+        # host or password. Log only the error class and SQLSTATE code.
+        logger.error(
+            "Migration failed: %s (pgcode=%s)",
+            type(exc).__name__,
+            getattr(exc, "pgcode", None),
+        )
+        sys.exit(1)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Migration failed: %s", type(exc).__name__)
+        sys.exit(1)
     logger.info("All migrations complete")
