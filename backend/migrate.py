@@ -1,6 +1,7 @@
 """
-Migration runner. Reads SUPABASE_DB_URL from environment (deployment secret, not .env).
-Run before starting the server: python -m backend.migrate
+Migration runner. Reads SUPABASE_DB_URL from the environment, or from backend/.env
+for local development. Production keeps this value as a Fly secret.
+Run before starting the server: python migrate.py
 On Fly.io wire this up as a release_command in fly.toml.
 """
 import logging
@@ -9,6 +10,11 @@ import sys
 from pathlib import Path
 
 import psycopg2
+from dotenv import load_dotenv
+
+# Local `backend/.env` may set SUPABASE_DB_URL to the local Postgres URL.
+# Existing process env (Fly secrets, exported vars) always wins.
+load_dotenv(Path(__file__).parent / ".env", override=False)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

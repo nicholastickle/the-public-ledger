@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     supabase_anon_key: str = ""
     admin_api_key: str = ""
     port: int = 8080
+    # Used by migrate.py / local tooling. The API itself talks to Supabase over HTTP.
+    supabase_db_url: str = ""
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 

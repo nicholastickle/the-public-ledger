@@ -20,6 +20,17 @@ The Public Ledger — a civic shadow-voting platform for UK citizens. Built with
 
 ## Commands
 
+### Local stack
+```bash
+make setup   # first time: deps, local Supabase, migrations
+make dev     # start Supabase + backend + frontend
+make stop    # stop the local stack
+make reset   # wipe local DB and re-apply backend/migrations
+make seed    # pull Parliament data via local admin sync endpoints
+```
+
+Local env files point at the local Supabase CLI stack (`http://127.0.0.1:54321`) and `BACKEND_URL=http://localhost:8000`. Never point local dev at production.
+
 ### Frontend (Next.js)
 ```bash
 cd frontend
@@ -71,6 +82,9 @@ the-public-ledger/
 │   ├── Dockerfile        # Production image (Python 3.12, uvicorn)
 │   ├── fly.toml          # Fly.io — London, single always-on machine
 │   └── requirements.txt
+├── supabase/             # Local Supabase CLI config (schema still lives in backend/migrations)
+├── scripts/dev.sh        # Local stack start/stop/reset/seed
+├── Makefile              # make setup / dev / stop / reset / seed
 ├── CLAUDE.md / README.md / DESIGN.md / TODO.md   # Repo-level docs — not inside either half
 └── .husky/               # Git hooks — repo-root-relative; pre-commit `cd`s into frontend/
 ```
@@ -210,7 +224,7 @@ CI (`.github/workflows/ci.yml`) runs frontend lint/type-check/tests/build, backe
 |---|---|---|
 | Vercel | Frontend hosting + CI/CD | — |
 | Fly.io | Backend hosting — London (`lhr`), one always-on `shared-cpu-1x` / 512MB machine. Health check: `GET /health`. Keep `min_machines_running = 1` and `auto_stop_machines = "off"`. | `FLY_API_TOKEN` (GitHub Actions secret, not a runtime env var) |
-| Supabase | Postgres database + Auth — provisioned via the Vercel Marketplace integration (`vercel integration add supabase`), which auto-injects env vars into the linked Vercel project | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY` (backend-only, used by ad-hoc scripts to sign in a test user), `SUPABASE_DB_URL` (migrations only — deployment secret, not in `.env`; use the non-pooling connection string) |
+| Supabase | Postgres database + Auth — production is the hosted project; local dev uses the Supabase CLI stack (`supabase/config.jsonc`, started by `make dev`). Schema source of truth remains `backend/migrations/*.sql`, applied by `migrate.py`. | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY` (backend-only, used by ad-hoc scripts to sign in a test user), `SUPABASE_DB_URL` (migrations; local `.env` uses the local Postgres URL, production keeps this as a Fly secret; use the non-pooling connection string in prod) |
 | FastAPI (backend) | Python API server — APScheduler runs: bill RSS poll + division sync (every 5 min), regulation sync (every 30 min — no RSS-equivalent exists for statutory instruments, see `regulation_sync.py`), nightly full bill + division sync (02:00) | `ENVIRONMENT`, `CORS_ORIGINS`, `ADMIN_API_KEY`, `PORT` (optional; Docker/Fly default 8080) |
 | UK Parliament APIs | Bills, stages, Commons/Lords divisions, Statutory Instruments — public REST APIs, no key required | — |
 
@@ -218,7 +232,7 @@ CI (`.github/workflows/ci.yml`) runs frontend lint/type-check/tests/build, backe
 
 ## Environment variables
 
-Each half keeps its own example file, next to the `.env`/`.env.local` it documents — there is no repo-root `.env.example`: `frontend/.env.example` and `backend/.env.example`. When changing either `.env`, update the matching example file in the same commit. When adding new variables, also set them in the Vercel project dashboard (frontend) or the backend's deployment secrets.
+Each half keeps its own example file, next to the `.env`/`.env.local` it documents — there is no repo-root `.env.example`: `frontend/.env.example` and `backend/.env.example`. Those examples point at the **local** stack. When changing either `.env`, update the matching example file in the same commit. When adding new variables, also set them in the Vercel project dashboard (frontend) or the backend's deployment secrets. Never commit production secrets — this repository is public.
 
 ## Unit tests
 
