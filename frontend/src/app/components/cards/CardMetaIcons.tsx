@@ -17,28 +17,6 @@ export function StageIcon() {
   );
 }
 
-export function NumberIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-      <path
-        d="M5.8 2.5 4.2 13.5M11.8 2.5l-1.6 11M2.3 6h11.4M2 10.2h11.4"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-export function HouseIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-      <path d="M1.5 6.5 8 2l6.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M2.5 6.5v6.5M13.5 6.5v6.5M1 13h14M5 8v4M8 8v4M11 8v4" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 export function ProcedureIcon() {
   return (
     <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">

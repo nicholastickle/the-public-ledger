@@ -28,17 +28,22 @@ describe('BillCard', () => {
     expect(screen.queryByText(/\[HL\]/)).not.toBeInTheDocument();
   });
 
-  it('shows the bill number, status and title', () => {
+  it('shows the house-then-stage status and title, and not the bill number', () => {
     render(<BillCard bill={OPEN_BILL} onSelect={noop} onVote={noop} />);
-    expect(screen.getByText('No. 21')).toBeInTheDocument();
-    expect(screen.getByText('Second Reading')).toBeInTheDocument();
+    expect(screen.queryByText('No. 21')).not.toBeInTheDocument();
+    expect(screen.getByText('Commons - Second Reading')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Card Test Bill' })).toBeInTheDocument();
   });
 
-  it('shows both the originating House badge and the current House', () => {
+  it('shows the originating House badge alongside the combined house-and-stage status', () => {
     render(<BillCard bill={OPEN_BILL} onSelect={noop} onVote={noop} />);
     expect(screen.getByText('Lords', { selector: '.sr-only' })).toBeInTheDocument();
-    expect(screen.getByText('Commons')).toBeInTheDocument();
+    expect(screen.getByText('Commons - Second Reading')).toBeInTheDocument();
+  });
+
+  it('reads Both Houses before the stage once a bill has received Royal Assent', () => {
+    render(<BillCard bill={CLOSED_BILL} onSelect={noop} onVote={noop} />);
+    expect(screen.getByText('Both Houses - Royal Assent')).toBeInTheDocument();
   });
 
   it('renders the same vote-tally table the detail modal uses', () => {

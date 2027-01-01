@@ -39,6 +39,11 @@ describe('RegulationBoardSection', () => {
     expect(screen.getByText(/The Regulation Board/i)).toBeInTheDocument();
   });
 
+  it('does not render a subtitle under the section heading', () => {
+    render(<RegulationBoardSection regulations={[]} />);
+    expect(screen.queryByText('Public shadow votes cast before the parliamentary deadline')).not.toBeInTheDocument();
+  });
+
   it('shows the DEMO badge when no live data is provided', () => {
     render(<RegulationBoardSection regulations={[]} />);
     expect(screen.getByText('Demo')).toBeInTheDocument();

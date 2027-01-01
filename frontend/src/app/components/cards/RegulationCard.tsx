@@ -3,7 +3,7 @@ import { regulationStatus, regulationPhase, isVoteOpen, regulationGovVote, regul
 import VoteTallyTable from '../board/VoteTallyTable';
 import BookmarkButton from './BookmarkButton';
 import HouseBadge from '../ui/HouseBadge';
-import { StageIcon, ProcedureIcon, NumberIcon } from './CardMetaIcons';
+import { StageIcon, ProcedureIcon } from './CardMetaIcons';
 
 interface Props {
   reg: ParliamentRegulation;
@@ -25,21 +25,27 @@ export default function RegulationCard({ reg, votes, myVote, onSelect, onVote }:
 
   return (
     <article className="ledger-card" onClick={onSelect}>
-      <div className="flex items-center gap-xs">
+      <div className="flex items-start gap-xs">
         {reg.house === 'Both' ? (
-          <span className="inline-flex items-center gap-xxs">
+          <span className="inline-flex items-center gap-xxs shrink-0">
             <HouseBadge house="Commons" size={20} />
             <HouseBadge house="Lords" size={20} />
           </span>
         ) : (
-          <HouseBadge house={reg.house} size={20} />
+          <span className="shrink-0">
+            <HouseBadge house={reg.house} size={20} />
+          </span>
         )}
-        <button type="button" className="ledger-table__title" onClick={onSelect}>
-          {reg.title}
-        </button>
+        <div className="min-w-0">
+          <button type="button" className="ledger-table__title" onClick={onSelect}>
+            {reg.title}
+          </button>
+          {/* The parent Act is what makes an otherwise opaque SI title legible.
+              It sits in the same column as the title so the two names share a
+              left edge. */}
+          <span className="ledger-table__subtitle font-mono">{reg.enabling_act}</span>
+        </div>
       </div>
-      {/* The parent Act is what makes an otherwise opaque SI title legible. */}
-      <span className="ledger-table__subtitle font-mono">{reg.enabling_act}</span>
 
       <div className="ledger-card__vote">
         <VoteTallyTable
@@ -69,10 +75,6 @@ export default function RegulationCard({ reg, votes, myVote, onSelect, onVote }:
           <span className="ledger-card__footer-item">
             <ProcedureIcon />
             {procedureLabel(reg)}
-          </span>
-          <span className="ledger-card__footer-item font-mono tabular-nums">
-            <NumberIcon />
-            No. {reg.paper_number ?? reg.id}
           </span>
         </div>
 

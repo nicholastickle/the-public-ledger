@@ -34,9 +34,9 @@ describe('DepartureBoardSection', () => {
     expect(screen.getByText(/The Bill Board/i)).toBeInTheDocument();
   });
 
-  it('renders the shadow-vote subtitle', () => {
+  it('does not render a subtitle under the section heading', () => {
     render(<DepartureBoardSection bills={[]} />);
-    expect(screen.getByText('Public shadow votes — open from First Reading to Royal Assent')).toBeInTheDocument();
+    expect(screen.queryByText('Public shadow votes — open from First Reading to Royal Assent')).not.toBeInTheDocument();
   });
 
   it('shows the DEMO badge when no live bills are provided', () => {

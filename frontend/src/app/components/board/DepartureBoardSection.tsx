@@ -256,9 +256,6 @@ export default function DepartureBoardSection({ bills }: Props) {
             <h2 className="ledger-headline" style={{ color: '#FAF6ED', fontSize: 'clamp(2.2rem, 3.5vw, 3.2rem)', lineHeight: '1.08' }}>
               The Bill Board.
             </h2>
-            <p className="font-mono" style={{ color: '#B8960C', fontSize: '12px', letterSpacing: '0.12em', marginTop: '8px' }}>
-              Public shadow votes — open from First Reading to Royal Assent
-            </p>
           </div>
           <div className="hidden sm:flex flex-col items-end gap-xxs shrink-0">
             <span className="font-mono font-semibold tabular-nums" style={{ color: '#FAF6ED', fontSize: '2.4rem', letterSpacing: '0.04em', lineHeight: 1 }}>
