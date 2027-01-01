@@ -41,10 +41,10 @@ async def test_sync_recent_upserts_summary_fields() -> None:
     parliament.get_statutory_instruments.side_effect = [
         {"items": [{"value": _SAMPLE_SUMMARY}], "totalResults": 1},
     ]
-    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
+    db.table.return_value.select.return_value.eq.return_value.order.return_value.range.return_value.execute.return_value.data = [
         {"id": "ht3Ga2ie"}
     ]
-    db.table.return_value.select.return_value.is_.return_value.execute.return_value.data = []
+    db.table.return_value.select.return_value.is_.return_value.order.return_value.range.return_value.execute.return_value.data = []
 
     await service.sync_recent()
 
@@ -66,8 +66,8 @@ async def test_sync_recent_pages_until_total_results() -> None:
         {"items": page1, "totalResults": 51},
         {"items": [{"value": {**_SAMPLE_SUMMARY, "id": "id-50"}}], "totalResults": 51},
     ]
-    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = []
-    db.table.return_value.select.return_value.is_.return_value.execute.return_value.data = []
+    db.table.return_value.select.return_value.eq.return_value.order.return_value.range.return_value.execute.return_value.data = []
+    db.table.return_value.select.return_value.is_.return_value.order.return_value.range.return_value.execute.return_value.data = []
 
     result = await service.sync_recent()
     assert result["live"] == 51
@@ -78,8 +78,8 @@ async def test_sync_recent_pages_until_total_results() -> None:
 async def test_sync_recent_stops_when_a_page_is_empty() -> None:
     service, db, parliament = _make_service()
     parliament.get_statutory_instruments.return_value = {"items": [], "totalResults": 0}
-    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = []
-    db.table.return_value.select.return_value.is_.return_value.execute.return_value.data = []
+    db.table.return_value.select.return_value.eq.return_value.order.return_value.range.return_value.execute.return_value.data = []
+    db.table.return_value.select.return_value.is_.return_value.order.return_value.range.return_value.execute.return_value.data = []
 
     await service.sync_recent()
 
@@ -89,7 +89,7 @@ async def test_sync_recent_stops_when_a_page_is_empty() -> None:
 @pytest.mark.asyncio
 async def test_sync_details_backfills_detail_url_and_enabling_acts() -> None:
     service, db, parliament = _make_service()
-    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
+    db.table.return_value.select.return_value.eq.return_value.order.return_value.range.return_value.execute.return_value.data = [
         {"id": "ht3Ga2ie"}
     ]
     parliament.get_statutory_instrument.return_value = {"value": _SAMPLE_DETAIL}
@@ -105,7 +105,7 @@ async def test_sync_details_backfills_detail_url_and_enabling_acts() -> None:
 @pytest.mark.asyncio
 async def test_sync_details_skips_failed_fetches() -> None:
     service, db, parliament = _make_service()
-    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
+    db.table.return_value.select.return_value.eq.return_value.order.return_value.range.return_value.execute.return_value.data = [
         {"id": "bad-id"}
     ]
     parliament.get_statutory_instrument.side_effect = Exception("boom")

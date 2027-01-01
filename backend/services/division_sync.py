@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from supabase import Client
 
 from services.bill_sync import strip_house_suffix
+from services.db_query import fetch_all_rows
 from services.parliament_client import ParliamentClient
 
 logger = logging.getLogger(__name__)
@@ -49,10 +50,15 @@ class DivisionSyncService:
         if not search_term:
             return
 
-        stages_result = self._db.table("bill_stages").select(
-            "id, house, stage_name, bill_stage_sittings(sitting_date)"
-        ).eq("bill_id", bill_id).execute()
-        stages = stages_result.data or []
+        def build_stages_query():
+            return (
+                self._db.table("bill_stages")
+                .select("id, house, stage_name, bill_stage_sittings(sitting_date)")
+                .eq("bill_id", bill_id)
+                .order("id")
+            )
+
+        stages = fetch_all_rows(build_stages_query)
 
         found_by_stage: dict[int, list[tuple[dict, str]]] = {stage["id"]: [] for stage in stages}
         failed_stages: set[int] = set()

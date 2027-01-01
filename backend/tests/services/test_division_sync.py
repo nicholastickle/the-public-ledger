@@ -31,7 +31,7 @@ async def test_sync_searches_commons_divisions_for_commons_stage() -> None:
     db.table.return_value.select.return_value.eq.return_value.single.return_value.execute.return_value.data = {
         "short_title": "Renters' Rights Bill"
     }
-    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
+    db.table.return_value.select.return_value.eq.return_value.order.return_value.range.return_value.execute.return_value.data = [
         {
             "id": 55,
             "house": "Commons",
@@ -40,13 +40,6 @@ async def test_sync_searches_commons_divisions_for_commons_stage() -> None:
     ]
     parliament.search_commons_divisions.return_value = []
     db.table.return_value.update.return_value.eq.return_value.execute.return_value = MagicMock()
-    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
-        {
-            "id": 55,
-            "house": "Commons",
-            "bill_stage_sittings": [{"sitting_date": "2024-11-12"}],
-        }
-    ]
 
     await service.sync_divisions_for_bill(123)
 
@@ -65,7 +58,7 @@ async def test_failed_division_search_does_not_mark_no_division() -> None:
     db.table.return_value.select.return_value.eq.return_value.single.return_value.execute.return_value.data = {
         "short_title": "Renters' Rights Bill"
     }
-    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
+    db.table.return_value.select.return_value.eq.return_value.order.return_value.range.return_value.execute.return_value.data = [
         {
             "id": 55,
             "house": "Commons",

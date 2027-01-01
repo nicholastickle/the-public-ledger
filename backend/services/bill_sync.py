@@ -3,6 +3,7 @@ import re
 
 from supabase import Client
 
+from services.db_query import bill_in_session, fetch_all_rows
 from services.parliament_client import ParliamentClient
 from services.sync_health import SyncHealthService
 
@@ -156,17 +157,18 @@ class BillSyncService:
         return synced_ids
 
     def _session_bill_ids(self, session_id: int) -> list[int]:
-        result = (
-            self._db.table("bills")
-            .select("id, included_session_ids, introduced_session_id")
-            .execute()
-        )
-        ids: list[int] = []
-        for row in result.data or []:
-            included = row.get("included_session_ids") or []
-            if session_id in included or row.get("introduced_session_id") == session_id:
-                ids.append(row["id"])
-        return ids
+        def build_query():
+            return (
+                self._db.table("bills")
+                .select("id, included_session_ids, introduced_session_id")
+                .order("id")
+            )
+
+        return [
+            row["id"]
+            for row in fetch_all_rows(build_query)
+            if bill_in_session(row, session_id)
+        ]
 
     async def get_active_bill_ids(self) -> list[int]:
         """Bill IDs currently in progress in the current session.
@@ -174,26 +176,24 @@ class BillSyncService:
         Prior-session bills that lapsed when Parliament moved on stay in the
         table for history, but Parliament never marks them withdrawn — so
         "active" is scoped to the current session as well as the usual
-        not-act / not-defeated / not-withdrawn flags.
+        not-act / not-defeated / not-withdrawn flags. Session membership
+        includes carry-over bills via included_session_ids.
         """
         session_id = await self.resolve_current_session_id()
-        query = (
-            self._db.table("bills")
-            .select("id, included_session_ids, introduced_session_id")
-            .eq("is_act", False)
-            .eq("is_defeated", False)
-            .is_("bill_withdrawn", "null")
-        )
-        result = query.execute()
+
+        def build_query():
+            return (
+                self._db.table("bills")
+                .select("id, included_session_ids, introduced_session_id")
+                .eq("is_act", False)
+                .eq("is_defeated", False)
+                .is_("bill_withdrawn", "null")
+                .order("id")
+            )
+
         ids: list[int] = []
-        for row in result.data or []:
-            if session_id is None:
-                ids.append(row["id"])
-                continue
-            included = row.get("included_session_ids") or []
-            if session_id in included or (
-                not included and row.get("introduced_session_id") == session_id
-            ):
+        for row in fetch_all_rows(build_query):
+            if session_id is None or bill_in_session(row, session_id):
                 ids.append(row["id"])
         return ids
 

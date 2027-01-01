@@ -1,5 +1,5 @@
 import pytest
-from unittest.mock import AsyncMock, MagicMock, call
+from unittest.mock import AsyncMock, MagicMock
 
 from services.bill_sync import BillSyncService, strip_house_suffix
 
@@ -132,13 +132,41 @@ async def test_sync_all_active_continues_after_one_bill_fails() -> None:
 
 @pytest.mark.asyncio
 async def test_get_active_bill_ids_excludes_prior_session_lapsed_bills() -> None:
-    service, db, parliament = _make_service()
+    from tests.services.test_db_query import CappedDB
+
+    parliament = AsyncMock()
     parliament.get_current_session_id.return_value = 40
-    db.table.return_value.select.return_value.eq.return_value.eq.return_value.is_.return_value.execute.return_value.data = [
-        {"id": 1, "included_session_ids": [40], "introduced_session_id": 40},
-        {"id": 2, "included_session_ids": [39], "introduced_session_id": 39},
-        {"id": 3, "included_session_ids": [39, 40], "introduced_session_id": 39},
-    ]
+    db = CappedDB(
+        {
+            "bills": [
+                {
+                    "id": 1,
+                    "included_session_ids": [40],
+                    "introduced_session_id": 40,
+                    "is_act": False,
+                    "is_defeated": False,
+                    "bill_withdrawn": None,
+                },
+                {
+                    "id": 2,
+                    "included_session_ids": [39],
+                    "introduced_session_id": 39,
+                    "is_act": False,
+                    "is_defeated": False,
+                    "bill_withdrawn": None,
+                },
+                {
+                    "id": 3,
+                    "included_session_ids": [39, 40],
+                    "introduced_session_id": 39,
+                    "is_act": False,
+                    "is_defeated": False,
+                    "bill_withdrawn": None,
+                },
+            ]
+        }
+    )
+    service = BillSyncService(db, parliament)
 
     ids = await service.get_active_bill_ids()
     assert ids == [1, 3]
@@ -146,18 +174,82 @@ async def test_get_active_bill_ids_excludes_prior_session_lapsed_bills() -> None
 
 @pytest.mark.asyncio
 async def test_reconcile_missing_session_bills_syncs_gaps() -> None:
-    service, db, parliament = _make_service()
+    from tests.services.test_db_query import CappedDB
+
+    parliament = AsyncMock()
     parliament.get_current_session_id.return_value = 40
     parliament.list_session_bill_ids.return_value = [10, 20, 30]
-    db.table.return_value.select.return_value.execute.return_value.data = [
-        {"id": 10, "included_session_ids": [40], "introduced_session_id": 40},
-    ]
-    parliament.get_bill.return_value = {**_SAMPLE_BILL, "billId": 20, "introducedSessionId": 40}
-    parliament.get_bill_stages.return_value = []
+    db = CappedDB(
+        {
+            "bills": [
+                {"id": 10, "included_session_ids": [40], "introduced_session_id": 40},
+            ]
+        }
+    )
+    service = BillSyncService(db, parliament)
+    service.sync_single_bill = AsyncMock()
 
     result = await service.reconcile_missing_session_bills()
     assert result["missing"] == [20, 30]
-    assert parliament.get_bill.await_count == 2
+    assert service.sync_single_bill.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_session_and_active_ids_survive_more_than_1000_bills() -> None:
+    """Historical bills push the table past PostgREST's 1000-row cap.
+
+    Session-40 IDs that sit after the first page — including carry-over bill
+    4019 — must still be counted, or reconcile reports them missing.
+    """
+    from tests.services.test_db_query import CappedDB
+
+    historical = [
+        {
+            "id": i,
+            "included_session_ids": [36],
+            "introduced_session_id": 36,
+            "is_act": False,
+            "is_defeated": False,
+            "bill_withdrawn": None,
+        }
+        for i in range(1, 1101)
+    ]
+    current = [
+        {
+            "id": 4019,
+            "included_session_ids": [39, 40],
+            "introduced_session_id": 39,
+            "is_act": False,
+            "is_defeated": False,
+            "bill_withdrawn": None,
+        },
+        {
+            "id": 4124,
+            "included_session_ids": [40],
+            "introduced_session_id": 40,
+            "is_act": False,
+            "is_defeated": False,
+            "bill_withdrawn": None,
+        },
+        {
+            "id": 4350,
+            "included_session_ids": [40],
+            "introduced_session_id": 40,
+            "is_act": False,
+            "is_defeated": False,
+            "bill_withdrawn": None,
+        },
+    ]
+    parliament = AsyncMock()
+    parliament.get_current_session_id.return_value = 40
+    db = CappedDB({"bills": historical + current})
+    service = BillSyncService(db, parliament)
+
+    session_ids = service._session_bill_ids(40)
+    active_ids = await service.get_active_bill_ids()
+
+    assert session_ids == [4019, 4124, 4350]
+    assert active_ids == [4019, 4124, 4350]
 
 
 @pytest.mark.asyncio
