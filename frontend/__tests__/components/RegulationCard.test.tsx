@@ -24,12 +24,19 @@ const COMMONS_ONLY_REG = regAt({ id: '33', title: 'The Commons-Only Card Regulat
 const noop = () => {};
 
 describe('RegulationCard', () => {
-  it('shows the instrument number, status, title and enabling Act', () => {
+  it('shows the status, title and enabling Act, and not the instrument number', () => {
     render(<RegulationCard reg={OPEN_REG} onSelect={noop} onVote={noop} />);
-    expect(screen.getByText('No. 31')).toBeInTheDocument();
+    expect(screen.queryByText('No. 31')).not.toBeInTheDocument();
     expect(screen.getByText('Annul Window Open')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'The Card Test Regulations 2026' })).toBeInTheDocument();
     expect(screen.getByText('Card Test Act 2026')).toBeInTheDocument();
+  });
+
+  it('places the enabling Act in the same column as the regulation title', () => {
+    render(<RegulationCard reg={OPEN_REG} onSelect={noop} onVote={noop} />);
+    const title = screen.getByRole('button', { name: 'The Card Test Regulations 2026' });
+    const act = screen.getByText('Card Test Act 2026');
+    expect(title.parentElement).toBe(act.parentElement);
   });
 
   it('shows the procedure', () => {

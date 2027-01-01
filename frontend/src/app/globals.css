@@ -2208,9 +2208,9 @@ body {
     margin-top: 3px;
   }
 
-  /* Stage, number, house (bills) / stage, procedure, number (regulations) —
-     one row along the bottom, icon + label each, bookmark pinned to the end
-     of the same row rather than floated over the content above it. */
+  /* House and stage (bills) / phase and procedure (regulations) — one row
+     along the bottom, icon + label each, bookmark pinned to the end of the
+     same row rather than floated over the content above it. */
   .ledger-card__footer {
     display: flex;
     align-items: center;

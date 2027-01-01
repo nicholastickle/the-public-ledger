@@ -4,7 +4,7 @@ import { billDisplayTitle } from '../../lib/utils';
 import VoteTallyTable from '../board/VoteTallyTable';
 import BookmarkButton from './BookmarkButton';
 import HouseBadge from '../ui/HouseBadge';
-import { StageIcon, NumberIcon, HouseIcon } from './CardMetaIcons';
+import { StageIcon } from './CardMetaIcons';
 
 interface Props {
   bill: ParliamentBill;
@@ -12,6 +12,14 @@ interface Props {
   myVote?: 'for' | 'against';
   onSelect: () => void;
   onVote: (choice: 'for' | 'against') => void;
+}
+
+/** House first, then the stage within that house — one status, not two. */
+function houseAndStage(bill: ParliamentBill): string {
+  const house = billHouse(bill);
+  const stage = stageLabel(bill);
+  if (!house || house === '—') return stage;
+  return `${house} - ${stage}`;
 }
 
 /** BillRow reshaped into a card for phones, where the table's own column fold
@@ -53,18 +61,10 @@ export default function BillCard({ bill, votes, myVote, onSelect, onVote }: Prop
 
       <div className="ledger-card__footer">
         <div className="ledger-card__footer-items">
-          {/* The bill's raw current stage, exactly as Parliament names it. */}
+          {/* The bill's raw current stage, prefixed with the house it sits in. */}
           <span className="ledger-card__footer-item" style={{ color: status.color }}>
             <StageIcon />
-            {stageLabel(bill)}
-          </span>
-          <span className="ledger-card__footer-item font-mono tabular-nums">
-            <NumberIcon />
-            No. {bill.id}
-          </span>
-          <span className="ledger-card__footer-item">
-            <HouseIcon />
-            {billHouse(bill)}
+            {houseAndStage(bill)}
           </span>
         </div>
 
