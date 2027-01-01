@@ -85,18 +85,17 @@ describe('RegulationDetailModal', () => {
     expect(made).toHaveAttribute('rel', 'noopener noreferrer');
     expect(made).toHaveClass('ledger-btn');
 
-    // The Publications tab repeats this same link further down, inert until
-    // selected — the first copy in document order is the one above the tabs.
-    const memo = screen.getAllByRole('link', { name: /Explanatory memorandum/i })[0];
+    const memo = screen.getByRole('link', { name: /Explanatory memorandum/i });
     expect(memo).toHaveAttribute('href', 'https://www.legislation.gov.uk/uksi/2026/1/memorandum/contents');
     expect(memo).toHaveClass('ledger-btn');
   });
 
-  it('offers Details, Stages and Publications tabs, defaulting to Details', () => {
+  it('offers Details and Stages tabs, defaulting to Details', () => {
     render(<RegulationDetailModal regulation={PENDING_REG} voted={null} onVote={() => {}} onClose={() => {}} />);
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map(t => t.textContent)).toEqual(['Details', 'Stages', 'Publications']);
+    expect(tabs.map(t => t.textContent)).toEqual(['Details', 'Stages']);
     expect(screen.getByRole('tab', { name: 'Details' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: 'Publications' })).not.toBeInTheDocument();
   });
 
   it("names the Details section 'Instrument passage' and renders it", () => {
@@ -241,12 +240,6 @@ describe('RegulationDetailModal', () => {
     expect(within(panel).getAllByRole('listitem').length).toBeGreaterThan(0);
   });
 
-  it('links to publications from the Publications tab', () => {
-    render(<RegulationDetailModal regulation={PENDING_REG} voted={null} onVote={() => {}} onClose={() => {}} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Publications' }));
-    const panel = screen.getByRole('tabpanel', { name: 'Publications' });
-    expect(within(panel).getByRole('link')).toHaveAttribute('href', expect.stringContaining('legislation.gov.uk'));
-  });
 
   it('opens on the bronze panel it was launched from', () => {
     render(<RegulationDetailModal regulation={PENDING_REG} voted={null} onVote={() => {}} onClose={() => {}} />);

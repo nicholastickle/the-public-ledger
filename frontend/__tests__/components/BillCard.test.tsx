@@ -22,6 +22,12 @@ const CLOSED_BILL = billAt({ id: 22, short_title: 'Closed Card Bill', current_st
 const noop = () => {};
 
 describe('BillCard', () => {
+  it('hides the trailing [HL] tag on a Lords-starting bill', () => {
+    render(<BillCard bill={billAt({ id: 4129, short_title: 'Financial Services and Markets Bill [HL]' })} onSelect={noop} onVote={noop} />);
+    expect(screen.getByRole('button', { name: 'Financial Services and Markets Bill' })).toBeInTheDocument();
+    expect(screen.queryByText(/\[HL\]/)).not.toBeInTheDocument();
+  });
+
   it('shows the bill number, status and title', () => {
     render(<BillCard bill={OPEN_BILL} onSelect={noop} onVote={noop} />);
     expect(screen.getByText('No. 21')).toBeInTheDocument();

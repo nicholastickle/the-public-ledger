@@ -20,11 +20,10 @@ interface Props {
   onClose: () => void;
 }
 
-type TabKey = 'details' | 'stages' | 'publications';
+type TabKey = 'details' | 'stages';
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'details', label: 'Details' },
   { key: 'stages', label: 'Stages' },
-  { key: 'publications', label: 'Publications' },
 ];
 
 /** What ended the instrument's passage and where, for the banner under the
@@ -266,24 +265,6 @@ export default function RegulationDetailModal({ regulation, votes, voted, onVote
         {/* ── Stages ─────────────────────────────────────────────────── */}
         <div role="tabpanel" id="regulation-panel-stages" aria-labelledby="regulation-tab-stages" inert={tab !== 'stages'} className="modal-tab-panel mt-lg">
           <RegulationStagesTab regulation={regulation} />
-        </div>
-
-        {/* ── Publications ───────────────────────────────────────────── */}
-        <div role="tabpanel" id="regulation-panel-publications" aria-labelledby="regulation-tab-publications" inert={tab !== 'publications'} className="modal-tab-panel mt-lg">
-          <p className="text-body-sm" style={{ color: 'rgba(250,246,237,0.72)' }}>
-            The instrument&rsquo;s full text and explanatory memorandum as published are held on legislation.gov.uk — not restated here, so there is always one canonical copy.
-          </p>
-          {regulation.detail_url ? (
-            <a className="ledger-btn mt-md" href={regulation.detail_url} target="_blank" rel="noopener noreferrer">
-              Instrument on legislation.gov.uk
-              <span aria-hidden="true">↗</span>
-            </a>
-          ) : (
-            <a className="ledger-btn mt-md" href={regulationMemorandumUrl(year, Number(regulation.id) || 0)} target="_blank" rel="noopener noreferrer">
-              Explanatory memorandum
-              <span aria-hidden="true">↗</span>
-            </a>
-          )}
         </div>
       </div>
     </Modal>

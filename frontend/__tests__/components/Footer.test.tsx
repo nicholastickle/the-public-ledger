@@ -29,8 +29,8 @@ describe('Footer', () => {
     render(<Footer />);
     expect(screen.getByRole('link', { name: 'Bill Board' })).toHaveAttribute('href', '/#bills');
     expect(screen.getByRole('link', { name: 'Regulations Board' })).toHaveAttribute('href', '/#regulations');
-    expect(screen.getByRole('link', { name: 'Elections Board' })).toHaveAttribute('href', '/elections');
-    expect(screen.getByRole('link', { name: 'Lobby Board' })).toHaveAttribute('href', '/lobby');
+    expect(screen.queryByRole('link', { name: 'Elections Board' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Lobby Board' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'AI Voting' })).toHaveAttribute('href', '/ai-voting');
     expect(screen.getByRole('link', { name: 'AI Round Table' })).toHaveAttribute('href', '/ai-round-table');
     expect(screen.getByRole('button', { name: 'How it works' })).toBeInTheDocument();

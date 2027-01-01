@@ -30,11 +30,11 @@ describe('SectionNavLink', () => {
   it('still runs a passed onClick alongside the scroll behaviour', () => {
     const onClick = vi.fn();
     render(
-      <SectionNavLink href="/elections" onClick={onClick}>
-        Elections
+      <SectionNavLink href="/about" onClick={onClick}>
+        About
       </SectionNavLink>,
     );
-    fireEvent.click(screen.getByRole('link', { name: 'Elections' }));
+    fireEvent.click(screen.getByRole('link', { name: 'About' }));
     expect(onClick).toHaveBeenCalled();
   });
 });

@@ -114,12 +114,26 @@ describe('DepartureBoardSection', () => {
   it('reads the House as "Both" for a bill in ping-pong between the Houses', () => {
     const pingPong = billAt({ id: 306, short_title: 'Ping-Pong House Bill', current_stage_name: 'Ping-Pong' });
     render(<DepartureBoardSection bills={[pingPong]} />);
-    expect(within(rows()[0] as HTMLElement).getByText('Both')).toBeInTheDocument();
+    expect(within(rows()[0] as HTMLElement).getByText('Both Houses')).toBeInTheDocument();
   });
 
-  it('reads the House as neither once a bill has received Royal Assent', () => {
+  it('reads the House as both Houses once a bill is at Royal Assent', () => {
     render(<DepartureBoardSection bills={[ASSENTED_BILL]} />);
-    expect(within(rows()[0] as HTMLElement).getByText('—')).toBeInTheDocument();
+    expect(within(rows()[0] as HTMLElement).getByText('Both Houses')).toBeInTheDocument();
+  });
+
+  it('labels a bill awaiting Royal Assent instead of treating Royal Assent as complete', () => {
+    const awaiting = billAt({
+      id: 4035,
+      short_title: 'Cyber Security and Resilience (Network and Information Systems) Bill',
+      current_stage_name: 'Royal Assent',
+      current_house: 'Unassigned',
+      is_act: false,
+    });
+    render(<DepartureBoardSection bills={[awaiting]} />);
+    expect(within(rows()[0] as HTMLElement).getByText('Awaiting Royal Assent')).toBeInTheDocument();
+    expect(within(rows()[0] as HTMLElement).getByText('Both Houses')).toBeInTheDocument();
+    expect(within(rows()[0] as HTMLElement).queryByText('Unassigned')).not.toBeInTheDocument();
   });
 
   it('keeps the vote open for a bill at Committee Stage, not just First or Second Reading', () => {

@@ -1,20 +1,15 @@
 import type { ParliamentRegulation } from '../../types/parliament';
-import { mockRegulationPassage } from '../../lib/mockStages';
+import { buildRegulationPassage } from '../../lib/regulationPassage';
 import { PassagePanel } from './PassagePanel';
 
 interface Props {
   regulation: ParliamentRegulation;
 }
 
-/** The instrument's passage — one panel per House it's laid before, plus an
- *  outcome panel — built on the same shared diagram the Bill Board uses, but
- *  from real affirmative/negative procedure rather than a run of readings:
- *  an affirmative instrument needs an active approval motion in each House;
- *  a negative one needs nothing at all unless a prayer against it is tabled,
- *  which is why "not applicable" is its own state here rather than an edge
- *  case — it's the default outcome for most negative instruments. */
+/** Instrument passage from the stored procedure, laying dates, sifting,
+ *  prayer status, and outcome — not from generated demo steps. */
 export default function RegulationPassageDiagram({ regulation }: Props) {
-  const panels = mockRegulationPassage(regulation);
+  const panels = buildRegulationPassage(regulation);
 
   return (
     <div className="passage-diagram" style={{ gridTemplateColumns: `repeat(${panels.length}, minmax(0, 1fr))` }}>

@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import type { ParliamentBill } from '../../types/parliament';
+import { useEffect, useState } from 'react';
+import type { ParliamentBill, ParliamentBillStage } from '../../types/parliament';
 import { billStatus, isVoteOpen, billGovVote, billAiTally, billHouse, type BillVotes } from '../board/DepartureBoardSection';
 import { generateAiVerdicts } from '../../lib/mockVotes';
 import { generateExplainer } from '../../lib/mockExplainer';
-import { formatBillDate, billSourceUrl, billPublicationsUrl } from '../../lib/utils';
+import { formatBillDate, billSourceUrl, billPublicationsUrl, billDisplayTitle } from '../../lib/utils';
 import Modal from '../ui/Modal';
 import VoteTallyTable from '../board/VoteTallyTable';
 import AIVotePanel from '../voting/AIVotePanel';
@@ -20,11 +20,10 @@ interface Props {
   onClose: () => void;
 }
 
-type TabKey = 'details' | 'stages' | 'publications';
+type TabKey = 'details' | 'stages';
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'details', label: 'Details' },
   { key: 'stages', label: 'Stages' },
-  { key: 'publications', label: 'Publications' },
 ];
 
 function Divider() {
@@ -33,9 +32,32 @@ function Divider() {
 
 export default function BillDetailModal({ bill, votes, voted, onVote, onClose }: Props) {
   const [tab, setTab] = useState<TabKey>('details');
+  const [loadedStages, setLoadedStages] = useState<{ id: number; stages: ParliamentBillStage[]; error: boolean } | null>(null);
+  const stages = loadedStages?.id === bill.id ? loadedStages.stages : [];
+  const stagesError = loadedStages?.id === bill.id ? loadedStages.error : false;
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/bills/${bill.id}/stages`)
+      .then(response => {
+        if (!response.ok) throw new Error('stages');
+        return response.json();
+      })
+      .then((rows: ParliamentBillStage[]) => {
+        if (!cancelled) {
+          setLoadedStages({ id: bill.id, stages: Array.isArray(rows) ? rows : [], error: false });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadedStages({ id: bill.id, stages: [], error: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bill.id]);
   const st = billStatus(bill);
   const vOpen = isVoteOpen(bill);
-  const title = bill.short_title ?? bill.long_title ?? 'Untitled Bill';
+  const title = billDisplayTitle(bill);
   const shadowAyes = votes?.shadowAyes ?? 0;
   const shadowNoes = votes?.shadowNoes ?? 0;
   const gov = billGovVote(bill);
@@ -153,7 +175,11 @@ export default function BillDetailModal({ bill, votes, voted, onVote, onClose }:
                 tip="Every reading and stage in both Houses. Complete stages are ticked, the current one is marked in progress, a skipped one reads not applicable, and anything ahead is still to come."
               />
             </span>
-            <BillPassageDiagram bill={bill} />
+            {stagesError ? (
+              <p className="stages-tab__division font-mono">Stage history could not be loaded.</p>
+            ) : (
+              <BillPassageDiagram bill={bill} stages={stages} />
+            )}
           </div>
 
           <Divider />
@@ -193,18 +219,11 @@ export default function BillDetailModal({ bill, votes, voted, onVote, onClose }:
 
         {/* ── Stages ─────────────────────────────────────────────────── */}
         <div role="tabpanel" id="bill-panel-stages" aria-labelledby="bill-tab-stages" inert={tab !== 'stages'} className="modal-tab-panel mt-lg">
-          <BillStagesTab bill={bill} />
-        </div>
-
-        {/* ── Publications ───────────────────────────────────────────── */}
-        <div role="tabpanel" id="bill-panel-publications" aria-labelledby="bill-tab-publications" inert={tab !== 'publications'} className="modal-tab-panel mt-lg">
-          <p className="text-body-sm" style={{ color: 'rgba(250,246,237,0.72)' }}>
-            The bill&rsquo;s full text, explanatory notes and amendment papers as published are held on Parliament&rsquo;s own site — not restated here, so there is always one canonical copy.
-          </p>
-          <a className="ledger-btn mt-md" href={billPublicationsUrl(bill.id)} target="_blank" rel="noopener noreferrer">
-            Full text &amp; documents
-            <span aria-hidden="true">↗</span>
-          </a>
+          {stagesError ? (
+            <p className="stages-tab__division font-mono">Stage history could not be loaded.</p>
+          ) : (
+            <BillStagesTab bill={bill} stages={stages} />
+          )}
         </div>
       </div>
     </Modal>

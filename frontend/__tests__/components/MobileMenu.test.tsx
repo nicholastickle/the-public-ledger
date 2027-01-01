@@ -17,6 +17,8 @@ describe('MobileMenu', () => {
     render(<MobileMenu />);
     fireEvent.click(screen.getByRole('button', { name: /open menu/i }));
     expect(screen.getByRole('link', { name: 'Bills' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Elections' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Lobby' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign Up' })).toBeInTheDocument();
   });
 

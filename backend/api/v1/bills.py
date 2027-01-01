@@ -108,7 +108,12 @@ async def list_bills(
     if house:
         query = query.eq("current_house", house)
     if search:
-        query = query.ilike("short_title", f"%{search}%")
+        # Display titles drop a trailing " [HL]"; searching either form must
+        # still hit the stored title, which keeps the tag.
+        needle = search.strip()
+        if needle.lower().endswith("[hl]"):
+            needle = needle[: -len("[hl]")].strip()
+        query = query.ilike("short_title", f"%{needle}%")
 
     result = query.order("parliament_last_update", desc=True).range(skip, skip + take - 1).execute()
     return result.data or []

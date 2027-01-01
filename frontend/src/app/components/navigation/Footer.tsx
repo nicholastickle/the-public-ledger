@@ -17,8 +17,6 @@ const COLUMNS: { heading: string; links: FooterLink[] }[] = [
     links: [
       { label: 'Bill Board', href: '/#bills' },
       { label: 'Regulations Board', href: '/#regulations' },
-      { label: 'Elections Board', href: '/elections' },
-      { label: 'Lobby Board', href: '/lobby' },
     ],
   },
   {
