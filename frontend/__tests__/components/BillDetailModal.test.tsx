@@ -173,6 +173,18 @@ describe('BillDetailModal', () => {
     expect(screen.getByText(/Did not vote/i)).toBeInTheDocument();
   });
 
+  it('says when a bill passed under the Parliament Acts', () => {
+    render(
+      <BillDetailModal
+        bill={{ ...ENACTED_BILL, passed_under_parliament_acts: true }}
+        voted={null}
+        onVote={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getAllByText(/passed under the Parliament Acts/i).length).toBeGreaterThan(0);
+  });
+
   it('summarises the bill behind a read-more control', () => {
     const { container } = render(<BillDetailModal bill={OPEN_BILL} voted={null} onVote={() => {}} onClose={() => {}} />);
     const headings = Array.from(container.querySelectorAll('.modal-section__heading')).map(h => h.textContent);

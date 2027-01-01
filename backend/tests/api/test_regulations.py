@@ -27,6 +27,15 @@ def _setup_list_mock(mock_db: MagicMock, rows: list[dict]) -> None:
         .execute.return_value
         .data
     ) = rows
+    (
+        mock_db.table.return_value
+        .select.return_value
+        .or_.return_value
+        .order.return_value
+        .range.return_value
+        .execute.return_value
+        .data
+    ) = rows
 
 
 def test_list_regulations_returns_mapped_fields(test_client) -> None:
@@ -55,6 +64,9 @@ def test_list_regulations_never_exposes_originating_house_equivalent(test_client
     assert set(body.keys()) == {
         "id", "title", "enabling_act", "procedure", "laid_date", "made_date",
         "deadline", "status", "house", "last_update", "detail_url", "paper_number",
+        "outcome", "outcome_date", "prayer_status", "came_into_force",
+        "sifting_result", "sifting_deadline", "recommended_for_procedure_change",
+        "preceded_by_instrument_id", "followed_by_instrument_id",
     }
 
 
@@ -66,11 +78,21 @@ def test_made_negative_with_open_process_is_pending(test_client) -> None:
     assert response.json()[0]["status"] == "pending"
 
 
-def test_status_approved_returns_empty_list_not_derivable(test_client) -> None:
+def test_status_approved_filters_on_stored_outcome(test_client) -> None:
     client, app, mock_db = test_client
+    row = {**_SAMPLE_ROW, "outcome": "approved", "parliamentary_process_concluded": True}
+    (
+        mock_db.table.return_value
+        .select.return_value
+        .eq.return_value
+        .order.return_value
+        .range.return_value
+        .execute.return_value
+        .data
+    ) = [row]
     response = client.get("/api/v1/regulations?status=approved")
     assert response.status_code == 200
-    assert response.json() == []
+    assert response.json()[0]["status"] == "approved"
 
 
 def test_get_regulation_returns_404_when_not_found(test_client) -> None:

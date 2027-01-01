@@ -11,6 +11,8 @@ export interface ParliamentBill {
   bill_withdrawn: string | null;
   parliament_last_update: string | null;
   detail_url: string | null;
+  passed_under_parliament_acts?: boolean;
+  parliament_acts_signal?: string | null;
 }
 
 export interface ParliamentBillDetail extends ParliamentBill {
@@ -61,11 +63,20 @@ export interface ParliamentRegulation {
   laid_date: string | null;
   made_date: string | null;
   deadline: string | null;
-  status: 'pending' | 'approved' | 'made' | 'annulled' | 'withdrawn';
+  status: 'pending' | 'approved' | 'made' | 'annulled' | 'withdrawn' | 'revoked' | 'not_approved' | 'lapsed';
   house: 'Commons' | 'Lords' | 'Both' | null;
   last_update: string | null;
   detail_url: string | null;
   /** The instrument's human-readable SI number (e.g. 896 in "SI 2026/896") —
    *  null for demo data, which never had a real one. */
   paper_number: number | null;
+  outcome?: string | null;
+  outcome_date?: string | null;
+  prayer_status?: string | null;
+  came_into_force?: boolean | null;
+  sifting_result?: string | null;
+  sifting_deadline?: string | null;
+  recommended_for_procedure_change?: boolean | null;
+  preceded_by_instrument_id?: string | null;
+  followed_by_instrument_id?: string | null;
 }

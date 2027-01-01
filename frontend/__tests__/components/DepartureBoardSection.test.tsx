@@ -86,6 +86,18 @@ describe('DepartureBoardSection', () => {
     expect(within(rows()[0] as HTMLElement).getByText('Committee Stage')).toBeInTheDocument();
   });
 
+  it('labels an Act passed under the Parliament Acts', () => {
+    const parliamentActsBill = billAt({
+      id: 104,
+      short_title: 'Example Reform Act',
+      current_stage_name: 'Royal Assent',
+      is_act: true,
+      passed_under_parliament_acts: true,
+    });
+    render(<DepartureBoardSection bills={[parliamentActsBill]} />);
+    expect(screen.getAllByText('Passed under the Parliament Acts').length).toBeGreaterThan(0);
+  });
+
   it('sorts rows by bill number, not by stage', () => {
     const late  = billAt({ id: 305, short_title: 'Late Number Bill', current_stage_name: 'First Reading' });
     const early = billAt({ id: 102, short_title: 'Early Number Bill', current_stage_name: 'Report Stage' });

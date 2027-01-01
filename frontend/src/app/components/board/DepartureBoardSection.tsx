@@ -85,6 +85,7 @@ const DEMO_VOTES: Record<number, BillVotes> = {
 /* ── Helpers ────────────────────────────────────────────────────────────── */
 
 export function stageLabel(bill: ParliamentBill): string {
+  if (bill.passed_under_parliament_acts) return 'Passed under the Parliament Acts';
   if (bill.is_act) return 'Royal Assent';
   if (bill.is_defeated) return 'Defeated';
   if (bill.bill_withdrawn) return 'Withdrawn';
@@ -98,6 +99,7 @@ export function billHouse(bill: ParliamentBill): string {
 }
 
 export function billStatus(bill: ParliamentBill): { label: string; color: string; glow: string } {
+  if (bill.passed_under_parliament_acts) return { label: 'Passed under the Parliament Acts', color: '#10B981', glow: '#10B98166' };
   if (bill.is_act)         return { label: 'Royal Assent', color: '#10B981', glow: '#10B98166' };
   if (bill.is_defeated)    return { label: 'Defeated',     color: '#EF4444', glow: '#EF444466' };
   if (bill.bill_withdrawn) return { label: 'Withdrawn',    color: '#6B7280', glow: '#6B728066' };

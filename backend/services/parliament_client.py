@@ -53,6 +53,13 @@ class ParliamentClient:
         response = await self._get(f"{BILLS_API_BASE}/Bills/{bill_id}")
         return response.json()
 
+    async def get_bill_publications(self, bill_id: int) -> list[dict]:
+        response = await self._get(f"{BILLS_API_BASE}/Bills/{bill_id}/Publications")
+        payload = response.json()
+        if isinstance(payload, list):
+            return payload
+        return payload.get("publications") or payload.get("items") or []
+
     async def get_bill_stages(self, bill_id: int) -> list[dict]:
         """All stages for a bill. The Stages endpoint defaults to Take=20, which
         silently truncates carry-over and ping-pong bills, so this pages until
@@ -191,12 +198,18 @@ class ParliamentClient:
         skip: int = 0,
         take: int = 20,
         parliamentary_process_concluded: bool | None = None,
+        recommended_for_procedure_change: bool | None = None,
+        procedure: str | None = None,
     ) -> dict:
         """List statutory instruments. Pass parliamentary_process_concluded=False
         to page the instruments currently before Parliament."""
         params: dict = {"Skip": skip, "Take": take}
         if parliamentary_process_concluded is not None:
             params["ParliamentaryProcessConcluded"] = str(parliamentary_process_concluded).lower()
+        if recommended_for_procedure_change is not None:
+            params["RecommendedForProcedureChange"] = str(recommended_for_procedure_change).lower()
+        if procedure is not None:
+            params["Procedure"] = procedure
         response = await self._get(
             f"{STATUTORY_INSTRUMENTS_API_BASE}/StatutoryInstrument", params=params
         )
@@ -207,3 +220,10 @@ class ParliamentClient:
             f"{STATUTORY_INSTRUMENTS_API_BASE}/StatutoryInstrument/{instrument_id}"
         )
         return response.json()
+
+    async def get_statutory_instrument_business_items(self, instrument_id: str) -> list[dict]:
+        response = await self._get(
+            f"{STATUTORY_INSTRUMENTS_API_BASE}/StatutoryInstrument/{instrument_id}/BusinessItems"
+        )
+        payload = response.json()
+        return payload if isinstance(payload, list) else (payload.get("items") or [])
