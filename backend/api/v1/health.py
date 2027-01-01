@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Request
 
+from services.db_query import count_exact
+
 router = APIRouter(tags=["health"])
 
 
@@ -92,10 +94,6 @@ async def health(request: Request) -> dict:
 
 def _count(db, table: str, eq: tuple[str, object] | None = None) -> int | None:
     try:
-        query = db.table(table).select("id")
-        if eq is not None:
-            query = query.eq(eq[0], eq[1])
-        result = query.execute()
-        return len(result.data or [])
+        return count_exact(db, table, eq=eq)
     except Exception:
         return None

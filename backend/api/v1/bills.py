@@ -4,6 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from pydantic import BaseModel
 
 from core.dependencies import require_admin_key
+from services.db_query import fetch_all_rows
 
 logger = logging.getLogger(__name__)
 
@@ -135,21 +136,22 @@ async def get_bill_stages(bill_id: int, request: Request) -> list[dict]:
     last, each carrying the division(s) — if any — that closed it out. A stage
     with no divisions was agreed without one ("on the nod")."""
     db = request.app.state.supabase
-    result = (
-        db.table("bill_stages")
-        .select(
-            "id, stage_name, house, sort_order, last_update, division_outcome, "
-            "bill_stage_sittings(sitting_date), "
-            "parliamentary_divisions(division_id, house, division_date, title, "
-            "aye_count, no_count, content_count, not_content_count, did_pass, division_number)"
+
+    def build_query():
+        return (
+            db.table("bill_stages")
+            .select(
+                "id, stage_name, house, sort_order, last_update, division_outcome, "
+                "bill_stage_sittings(sitting_date), "
+                "parliamentary_divisions(division_id, house, division_date, title, "
+                "aye_count, no_count, content_count, not_content_count, did_pass, division_number)"
+            )
+            .eq("bill_id", bill_id)
+            .order("sort_order")
         )
-        .eq("bill_id", bill_id)
-        .order("sort_order")
-        .execute()
-    )
 
     stages = []
-    for row in result.data or []:
+    for row in fetch_all_rows(build_query):
         divisions = row.get("parliamentary_divisions") or []
         outcome = row.get("division_outcome")
         if divisions and outcome != "division":

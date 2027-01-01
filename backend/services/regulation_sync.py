@@ -2,6 +2,7 @@ import logging
 
 from supabase import Client
 
+from services.db_query import fetch_all_rows
 from services.parliament_client import ParliamentClient
 
 logger = logging.getLogger(__name__)
@@ -70,13 +71,15 @@ class RegulationSyncService:
     async def sync_details(self) -> dict:
         """Backfill detail fields for every instrument whose process is still open."""
         logger.info("Backfilling statutory instrument detail fields")
-        result = (
-            self._db.table("regulations")
-            .select("id")
-            .eq("parliamentary_process_concluded", False)
-            .execute()
-        )
-        ids = [row["id"] for row in (result.data or [])]
+        def build_live_query():
+            return (
+                self._db.table("regulations")
+                .select("id")
+                .eq("parliamentary_process_concluded", False)
+                .order("id")
+            )
+
+        ids = [row["id"] for row in fetch_all_rows(build_live_query)]
         # Pre-migration rows have a null flag; include those too so a first
         # sync after deploy still fills detail_url.
         if not ids:
@@ -106,14 +109,16 @@ class RegulationSyncService:
         return {"backfilled": backfilled, "failed": failed}
 
     def _mark_missing_as_concluded(self, live_ids: set[str]) -> int:
-        result = (
-            self._db.table("regulations")
-            .select("id")
-            .eq("parliamentary_process_concluded", False)
-            .execute()
-        )
+        def build_live_query():
+            return (
+                self._db.table("regulations")
+                .select("id")
+                .eq("parliamentary_process_concluded", False)
+                .order("id")
+            )
+
         marked = 0
-        for row in result.data or []:
+        for row in fetch_all_rows(build_live_query):
             instrument_id = row["id"]
             if instrument_id not in live_ids:
                 self._db.table("regulations").update(
@@ -122,13 +127,15 @@ class RegulationSyncService:
                 marked += 1
         # Rows synced before this column existed are null, not false. If they
         # are absent from the live set they are no longer before Parliament.
-        stale = (
-            self._db.table("regulations")
-            .select("id")
-            .is_("parliamentary_process_concluded", "null")
-            .execute()
-        )
-        for row in stale.data or []:
+        def build_stale_query():
+            return (
+                self._db.table("regulations")
+                .select("id")
+                .is_("parliamentary_process_concluded", "null")
+                .order("id")
+            )
+
+        for row in fetch_all_rows(build_stale_query):
             instrument_id = row["id"]
             if instrument_id not in live_ids:
                 self._db.table("regulations").update(

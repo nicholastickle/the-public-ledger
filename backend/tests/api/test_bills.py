@@ -107,6 +107,7 @@ def test_get_bill_stages_returns_list_with_divisions(test_client) -> None:
         .select.return_value
         .eq.return_value
         .order.return_value
+        .range.return_value
         .execute.return_value
         .data
     ) = [
