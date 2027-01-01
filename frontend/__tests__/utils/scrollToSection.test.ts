@@ -37,7 +37,7 @@ describe('scrollToSection', () => {
 
   it('leaves ordinary route links alone', () => {
     const event = clickEvent();
-    scrollToSection(event, '/elections');
+    scrollToSection(event, '/about');
     expect(event.preventDefault).not.toHaveBeenCalled();
     expect(scrollIntoView).not.toHaveBeenCalled();
   });

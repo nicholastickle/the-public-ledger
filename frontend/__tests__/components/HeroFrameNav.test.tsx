@@ -8,7 +8,8 @@ describe('HeroFrameNav', () => {
     expect(screen.getByText('The Public Ledger')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Bills' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Regulations' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Elections' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Elections' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Lobby' })).not.toBeInTheDocument();
   });
 
   it('renders Log In and Sign Up CTAs with correct hrefs', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatVotes, formatBillDate, formatDateNumeric, formatTimeAgo, formatCountdown, clipText, billSourceUrl, billPublicationsUrl, regulationYear, regulationSourceUrl, regulationMemorandumUrl } from '@/app/lib/utils';
+import { formatVotes, formatBillDate, formatDateNumeric, formatTimeAgo, formatCountdown, clipText, billSourceUrl, billPublicationsUrl, regulationYear, regulationSourceUrl, regulationMemorandumUrl, displayBillTitle, billTitleMatchesSearch } from '@/app/lib/utils';
 
 describe('formatVotes', () => {
   it('shows the exact count with thousands separators, never abbreviated', () => {
@@ -151,6 +151,20 @@ describe('regulationYear', () => {
 describe('regulationSourceUrl', () => {
   it('addresses the instrument by year and number on legislation.gov.uk', () => {
     expect(regulationSourceUrl(2026, 412)).toBe('https://www.legislation.gov.uk/uksi/2026/412');
+  });
+});
+
+describe('displayBillTitle', () => {
+  it('drops a trailing [HL] tag and leaves other titles unchanged', () => {
+    expect(displayBillTitle('Financial Services and Markets Bill [HL]')).toBe('Financial Services and Markets Bill');
+    expect(displayBillTitle('Renters\' Rights Bill')).toBe('Renters\' Rights Bill');
+  });
+
+  it('matches a search for either the tagged or untagged title', () => {
+    const stored = 'Financial Services and Markets Bill [HL]';
+    expect(billTitleMatchesSearch(stored, 'Financial Services and Markets Bill')).toBe(true);
+    expect(billTitleMatchesSearch(stored, 'Financial Services and Markets Bill [HL]')).toBe(true);
+    expect(billTitleMatchesSearch(stored, 'Housing Bill')).toBe(false);
   });
 });
 

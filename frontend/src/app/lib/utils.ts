@@ -47,6 +47,30 @@ export function formatCountdown(dateStr: string | null | undefined, closedLabel:
   return `closes in ${mins}m`;
 }
 
+/** Display title for a bill. Parliament appends " [HL]" to Lords-starting
+ *  short titles; the House badge already shows where the bill began, so the
+ *  tag is dropped at display time. The stored title is left unchanged. */
+export function displayBillTitle(title: string | null | undefined): string {
+  if (!title) return 'Untitled Bill';
+  const stripped = title.replace(/\s*\[HL\]\s*$/i, '').trim();
+  return stripped || title;
+}
+
+export function billDisplayTitle(bill: { short_title: string | null; long_title: string | null }): string {
+  return displayBillTitle(bill.short_title ?? bill.long_title);
+}
+
+/** True when a search query matches a stored bill title with or without the
+ *  trailing " [HL]" tag. */
+export function billTitleMatchesSearch(rawTitle: string | null | undefined, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  const raw = (rawTitle ?? '').toLowerCase();
+  const shown = displayBillTitle(rawTitle).toLowerCase();
+  const needleShown = displayBillTitle(query).toLowerCase();
+  return raw.includes(needle) || shown.includes(needle) || raw.includes(needleShown) || shown.includes(needleShown);
+}
+
 /** The bill's own page on Parliament's bills service — the canonical record, and
  *  where the full text and every published document for it live. Linking out to
  *  Parliament rather than restating the text keeps the primary source one click

@@ -61,6 +61,17 @@ def test_list_bills_exposes_originating_house(test_client) -> None:
     assert response.json()[0]["originating_house"] == "Lords"
 
 
+def test_list_bills_search_matches_title_with_or_without_hl(test_client) -> None:
+    client, app, mock_db = test_client
+    _setup_list_mock(mock_db, [{**_SAMPLE_ROW, "short_title": "Financial Services and Markets Bill [HL]"}])
+    for term in ("Financial Services and Markets Bill", "Financial Services and Markets Bill [HL]"):
+        response = client.get("/api/v1/bills", params={"search": term})
+        assert response.status_code == 200
+        mock_db.table.return_value.select.return_value.eq.return_value.eq.return_value.is_.return_value.ilike.assert_called_with(
+            "short_title", "%Financial Services and Markets Bill%"
+        )
+
+
 def test_list_bills_empty_returns_empty_list(test_client) -> None:
     client, app, mock_db = test_client
     _setup_list_mock(mock_db, [])

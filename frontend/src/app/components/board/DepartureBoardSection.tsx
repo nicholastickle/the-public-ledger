@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import type { ParliamentBill } from '../../types/parliament';
 import { generateAiVerdicts, aiAggregate, mockLastDivision, type GovVote } from '../../lib/mockVotes';
+import { billHouseLabel, billStageLabel } from '../../lib/billPassage';
+import { billDisplayTitle } from '../../lib/utils';
 import TallyHeader from './TallyHeader';
 import InfoTip from '../ui/InfoTip';
 import HouseBadge from '../ui/HouseBadge';
@@ -85,17 +87,11 @@ const DEMO_VOTES: Record<number, BillVotes> = {
 /* ── Helpers ────────────────────────────────────────────────────────────── */
 
 export function stageLabel(bill: ParliamentBill): string {
-  if (bill.passed_under_parliament_acts) return 'Passed under the Parliament Acts';
-  if (bill.is_act) return 'Royal Assent';
-  if (bill.is_defeated) return 'Defeated';
-  if (bill.bill_withdrawn) return 'Withdrawn';
-  return bill.current_stage_name ?? 'Active';
+  return billStageLabel(bill);
 }
 
 export function billHouse(bill: ParliamentBill): string {
-  const s = (bill.current_stage_name ?? '').toLowerCase();
-  if (s.includes('ping-pong') || s.includes('consideration of amendments')) return 'Both';
-  return bill.current_house ?? '—';
+  return billHouseLabel(bill);
 }
 
 export function billStatus(bill: ParliamentBill): { label: string; color: string; glow: string } {
@@ -126,7 +122,7 @@ export function billGovVote(bill: ParliamentBill): GovVote {
 /** The AI panel's verdicts collapsed into a for/against tally, so it can be
  *  shown in the same bar format as the citizen and Parliament tallies. */
 export function billAiTally(bill: ParliamentBill): { for: number; against: number } {
-  const agg = aiAggregate(generateAiVerdicts(bill.short_title ?? bill.long_title ?? 'this bill', bill.id));
+  const agg = aiAggregate(generateAiVerdicts(billDisplayTitle(bill), bill.id));
   return { for: agg.approve, against: agg.reject };
 }
 
@@ -134,7 +130,7 @@ export function billAiTally(bill: ParliamentBill): { for: number; against: numbe
 
 function BillRow({ bill, votes, myVote, onSelect, onVote }: { bill: ParliamentBill; votes?: BillVotes; myVote?: 'for' | 'against'; onSelect: () => void; onVote: (choice: 'for' | 'against') => void }) {
   const vOpen = isVoteOpen(bill);
-  const title = bill.short_title ?? bill.long_title ?? 'Untitled Bill';
+  const title = billDisplayTitle(bill);
   // Public, AI and Government tallies are never gated behind the citizen's own
   // vote for bills — only the vote buttons themselves are gated by vOpen.
   const revealed = true;

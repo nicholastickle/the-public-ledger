@@ -1,4 +1,4 @@
-import type { PassageStage, PassageStageState } from '../../lib/mockStages';
+import type { PassageStage, PassageStageState } from '../../lib/billPassage';
 import HouseBadge from '../ui/HouseBadge';
 
 const STATE_COLOR: Record<PassageStageState, string> = {
@@ -69,8 +69,8 @@ export function PassagePanel({ heading, house, stages }: { heading: string; hous
         <span>{heading}</span>
       </div>
       <ul className="passage-diagram__list">
-        {stages.map(stage => (
-          <li key={stage.label} className="passage-diagram__row" data-state={stage.state}>
+        {stages.map((stage, index) => (
+          <li key={`${stage.label}-${index}`} className="passage-diagram__row" data-state={stage.state}>
             <StateIcon state={stage.state} />
             <StateLabel state={stage.state} />
             <span>{stage.label}</span>

@@ -11,6 +11,8 @@ describe('NavBar', () => {
   it('renders primary nav links', () => {
     render(<NavBar />);
     expect(screen.getByRole('link', { name: 'Bills' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Elections' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Lobby' })).not.toBeInTheDocument();
   });
 
   it('renders Log In and Sign Up CTAs', () => {

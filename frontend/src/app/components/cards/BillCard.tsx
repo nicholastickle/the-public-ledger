@@ -1,5 +1,6 @@
 import type { ParliamentBill } from '../../types/parliament';
 import { billHouse, billStatus, stageLabel, isVoteOpen, billGovVote, billAiTally, type BillVotes } from '../board/DepartureBoardSection';
+import { billDisplayTitle } from '../../lib/utils';
 import VoteTallyTable from '../board/VoteTallyTable';
 import BookmarkButton from './BookmarkButton';
 import HouseBadge from '../ui/HouseBadge';
@@ -20,7 +21,7 @@ interface Props {
  *  the same vote-tally table the detail modal uses, just narrower. */
 export default function BillCard({ bill, votes, myVote, onSelect, onVote }: Props) {
   const vOpen = isVoteOpen(bill);
-  const title = bill.short_title ?? bill.long_title ?? 'Untitled Bill';
+  const title = billDisplayTitle(bill);
   const status = billStatus(bill);
 
   return (

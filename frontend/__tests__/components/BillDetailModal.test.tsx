@@ -1,7 +1,67 @@
-import { render, screen, fireEvent, within } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import BillDetailModal from '@/app/components/cards/BillDetailModal';
-import type { ParliamentBill } from '@/app/types/parliament';
+import type { ParliamentBill, ParliamentBillStage } from '@/app/types/parliament';
+import bill4035 from '../fixtures/bill-4035.json';
+import stages4035 from '../fixtures/stages-4035.json';
+
+const OPEN_BILL_STAGES: ParliamentBillStage[] = [
+  {
+    id: 1,
+    stage_name: '1st reading',
+    house: 'Lords',
+    sort_order: 1,
+    last_update: null,
+    sittings: ['2026-06-01'],
+    divisions: [],
+    division_outcome: 'no_division',
+    agreed_without_vote: true,
+  },
+  {
+    id: 2,
+    stage_name: '2nd reading',
+    house: 'Lords',
+    sort_order: 2,
+    last_update: null,
+    sittings: ['2026-06-10'],
+    divisions: [],
+    division_outcome: 'no_division',
+    agreed_without_vote: true,
+  },
+  {
+    id: 3,
+    stage_name: '1st reading',
+    house: 'Commons',
+    sort_order: 3,
+    last_update: null,
+    sittings: ['2026-06-20'],
+    divisions: [],
+    division_outcome: 'no_division',
+    agreed_without_vote: true,
+  },
+  {
+    id: 4,
+    stage_name: '2nd reading',
+    house: 'Commons',
+    sort_order: 4,
+    last_update: null,
+    sittings: ['2026-07-01'],
+    divisions: [],
+    division_outcome: 'no_division',
+    agreed_without_vote: true,
+  },
+];
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => OPEN_BILL_STAGES,
+  }));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const OPEN_BILL: ParliamentBill = {
   id: 1,
@@ -74,9 +134,7 @@ describe('BillDetailModal', () => {
     expect(record).toHaveAttribute('target', '_blank');
     expect(record).toHaveAttribute('rel', 'noopener noreferrer');
 
-    // The Publications tab repeats this same link further down, inert until
-    // selected — the first copy in document order is the one above the tabs.
-    const text = screen.getAllByRole('link', { name: /Full text & documents/i })[0];
+    const text = screen.getByRole('link', { name: /Full text & documents/i });
     expect(text).toHaveAttribute('href', 'https://bills.parliament.uk/bills/1/publications');
 
     // Both wear the same bordered chrome as the read-more control.
@@ -94,28 +152,44 @@ describe('BillDetailModal', () => {
     expect(within(details).getByRole('columnheader', { name: /public vote tally/i })).toBeInTheDocument();
   });
 
-  it('switches to the Stages tab and lists every stage the bill has reached', () => {
+  it('switches to the Stages tab and lists every stage the bill has reached', async () => {
     render(<BillDetailModal bill={OPEN_BILL} voted={null} onVote={() => {}} onClose={() => {}} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Stages' }));
     expect(screen.getByRole('tab', { name: 'Stages' })).toHaveAttribute('aria-selected', 'true');
 
     const stages = screen.getByRole('tabpanel', { name: 'Stages' });
-    // The bill's raw current stage name appears among the reached stages.
-    expect(within(stages).getAllByText('Second Reading').length).toBeGreaterThan(0);
-    // Every entry states how it was settled — a division tally or "on the nod".
-    expect(within(stages).getAllByText(/Division —|Agreed without a vote/).length).toBeGreaterThan(0);
-    // And what the AI panel made of the bill at that point.
+    await waitFor(() => {
+      expect(within(stages).getAllByText('2nd reading').length).toBeGreaterThan(0);
+    });
+    expect(within(stages).getAllByText(/Agreed without a vote/).length).toBeGreaterThan(0);
     expect(within(stages).getAllByText(/AI panel at this stage/).length).toBeGreaterThan(0);
   });
 
-  it('switches to the Publications tab and links out to the documents', () => {
+  it('shows bill 4035 awaiting Royal Assent rather than a Lords stage still in progress', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => stages4035,
+    }));
+    render(<BillDetailModal bill={bill4035 as ParliamentBill} voted={null} onVote={() => {}} onClose={() => {}} />);
+    await waitFor(() => {
+      expect(screen.getByText('Awaiting Royal Assent')).toBeInTheDocument();
+    });
+    const details = screen.getByRole('tabpanel', { name: 'Details' });
+    const lordsFirst = within(details).getAllByText('1st reading');
+    expect(lordsFirst.length).toBeGreaterThan(0);
+    const reportStages = within(details).getAllByText('Report stage');
+    expect(reportStages.length).toBeGreaterThan(0);
+    for (const report of reportStages) {
+      expect(report.closest('li')).toHaveAttribute('data-state', 'done');
+    }
+    fireEvent.click(screen.getByRole('tab', { name: 'Stages' }));
+    expect(within(screen.getByRole('tabpanel', { name: 'Stages' })).getByText('Awaiting Royal Assent')).toBeInTheDocument();
+  });
+
+  it('offers only the Details and Stages tabs', () => {
     render(<BillDetailModal bill={OPEN_BILL} voted={null} onVote={() => {}} onClose={() => {}} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Publications' }));
-    const pubs = screen.getByRole('tabpanel', { name: 'Publications' });
-    expect(within(pubs).getByRole('link', { name: /Full text & documents/i })).toHaveAttribute(
-      'href',
-      'https://bills.parliament.uk/bills/1/publications'
-    );
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Details', 'Stages']);
+    expect(screen.queryByRole('tab', { name: 'Publications' })).not.toBeInTheDocument();
   });
 
   it('shows both the House the bill currently sits in and the House it was introduced in', () => {
@@ -200,12 +274,14 @@ describe('BillDetailModal', () => {
     expect(screen.getByRole('button', { name: /Vote Aye/i })).toBeInTheDocument();
   });
 
-  it('closes voting for a defeated bill, with its own detail showing where it stopped', () => {
+  it('closes voting for a defeated bill, with its own detail showing where it stopped', async () => {
     render(<BillDetailModal bill={DEFEATED_BILL} voted={null} onVote={() => {}} onClose={() => {}} />);
     expect(screen.queryByRole('button', { name: /Vote Aye/i })).not.toBeInTheDocument();
     expect(screen.getByText(/defeated — voting has closed/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Stages' }));
-    expect(within(screen.getByRole('tabpanel', { name: 'Stages' })).getAllByText('Second Reading').length).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(within(screen.getByRole('tabpanel', { name: 'Stages' })).getAllByText('2nd reading').length).toBeGreaterThan(0);
+    });
   });
 
   it('closes voting for a withdrawn bill', () => {
