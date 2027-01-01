@@ -1,18 +1,69 @@
 # TODO
 
-This file is for Claude Code to reference between sessions. It tracks outstanding work, features, and decisions for The Public Ledger.
+This file tracks what is done, what to do next, and the longer product vision for The Public Ledger. Pick the next job from **Now**.
+
+Last checked against the code and the public API on 31 December 2026.
 
 ---
 
-## Identity & Verification
+## Done / current state
 
-### Accepted Verification Methods (UK)
+No secrets here. Production as of 31 December 2026:
+
+- Frontend is on Vercel. The live site works at `https://the-public-ledger-omega.vercel.app`. `BACKEND_URL` points at `https://the-public-ledger-api.fly.dev`.
+- Backend is on Fly.io: app `the-public-ledger-api`, London, one always-on machine. APScheduler runs in that process, so the app must stay at one machine until the scheduler is split out.
+- Production database is Supabase project `the-public-ledger-prod` in `eu-west-2`. Migrations `001`–`006` are applied. The old test project has been deleted.
+- GitHub Actions runs CI on pull requests and `main`. Merging `backend/**` to `main` deploys the backend to Fly. Fly's `release_command` runs `python migrate.py`.
+- Admin/sync endpoints require `X-Admin-Key`. `migrate.py` never logs connection details.
+- Local development uses the Supabase CLI plus `make setup`, `make dev`, `make stop`, `make reset`, `make seed`, and `make migrate`.
+- Supabase security advisor findings from migration `006` are closed: `_migrations` has RLS, tally views use `security_invoker`, and `handle_new_user()` is not callable over the REST API.
+- Bill and regulation sync is live: schema, `migrate.py`, Parliament API client, bill/division/regulation sync, scheduler, and the REST API.
+- After the fresh production sync, the public API lists the 12 bill IDs that were missing on 9 August 2026. See the closed note under **Now**.
+
+Public API snapshot on 31 December 2026 (`GET /api/v1/bills` and `/regulations`, read-only): 515 bills currently counted as active, 72 completed, 1 defeated, 15 withdrawn, 300 regulations. Of the 515 "active" bills, 204 are from session 40 and 311 are from earlier sessions.
+
+---
+
+## Now
+
+These are the next few jobs.
+
+- [ ] **Fix HTTPS on thepublicledger.co.uk** — `https://thepublicledger.co.uk` and `https://www.thepublicledger.co.uk` fail the TLS handshake. The site itself works on `https://the-public-ledger-omega.vercel.app`, and `http://thepublicledger.co.uk` still responds. Point the custom domain at Vercel and get a valid certificate so the public name works over HTTPS.
+
+- [ ] **Stale prior-session bills read as still active** — still true. The public API currently returns 515 bills for `status=active`. Only 204 of those are from the current session (40). The other 311 are from sessions 39, 38, 37, and 36, still flagged `is_act=false`, `is_defeated=false`, `bill_withdrawn=null`. Parliament's API never marks a lapsed bill as withdrawn, so sync never stops counting them. This inflates every "bills currently before Parliament" count that uses `get_active_bill_ids()` or the same frontend rule (`!is_act && !is_defeated && !bill_withdrawn`). Likely fix: scope "active" to the current `introduced_session_id`, or exclude prior sessions once a new one is underway.
+
+- [ ] **Distinguish "no division called" from "not yet synced"** — still true in the database. `GET /bills/{bill_id}/stages` now returns every stage, including those with an empty `divisions` list, and the frontend types treat an empty list as "agreed without a vote". `DivisionSyncService` still writes nothing when its search finds no division, so an empty list can also mean "not synced yet". On 31 December 2026 the public stages for bills 3896, 4019, and 4124 all had empty `divisions` on every stage. Add a `checked_no_division` marker (or similar) once the sync has searched a stage and found nothing, so the results UI can say "Parliament agreed without a vote" only when that is actually known. The old `GET /bills/{bill_id}/result` endpoint is no longer in the code.
+
+- [ ] **Frontend live-update polling** — still true. `GET /api/v1/votes/recent` exists on the backend. The frontend still fetches bills and regulations on the server with a 60-second cache, and nothing polls while the page is open. Add a client component that polls the recent-votes endpoint to (a) show a temporary "someone just voted yes/no" badge, and (b) refresh the bill and regulation tables without a manual reload.
+
+Closed after the 31 December 2026 check:
+
+- [x] **Bill sync dropping bills** — on 9 August 2026, 12 session-40 bills were missing from the old database. On 31 December 2026 all 12 IDs are present on the production API: 3094, 3381, 3896, 3897, 4019, 4022, 4030, 4035, 4044, 4065, 4080, 4083. The original root cause was never written down. If bills go missing again, start from the RSS poll versus the full sync.
+
+---
+
+## Next
+
+- [ ] **Sentry error monitoring** — add Sentry to the backend (and frontend if useful) so production errors are tracked. The backend already lists Sentry in its conventions; it is not wired up.
+
+- [ ] **Supabase Auth for voting** — the vote API can already cast a vote for a signed-in user, but there is no sign-up or login UI, and the frontend does not yet keep a Supabase session. Needed before real public voting.
+
+---
+
+## Later / vision
+
+Keep these as the product direction. They are not the next coding jobs.
+
+### Identity & Verification
+
+#### Accepted Verification Methods (UK)
 - [ ] UK Passport (NFC chip read)
 - [ ] UK Driving Licence
 - [ ] National Insurance + bank account match
 - [ ] GOV.UK One Login (government digital ID)
+- [ ] Yoti (or another verification provider) for document and liveness checks
 
-### Verification Flow
+#### Verification Flow
 - [ ] User downloads app and creates anonymous account (email + password)
 - [ ] User is prompted to verify identity to unlock voting
 - [ ] Document scan via in-app camera — liveness check + NFC chip read for passports
@@ -20,29 +71,24 @@ This file is for Claude Code to reference between sessions. It tracks outstandin
 - [ ] Verification status stored as a cryptographic token — platform never stores raw document data
 - [ ] Duplicate detection via biometric hash comparison to enforce one verified identity per human
 
-### Architecture
+#### Architecture
 - [ ] Raw biometric and document data processed entirely by the verification provider (Onfido / Yoti)
 - [ ] Platform receives only: verified / not verified + a unique cryptographic identifier
 - [ ] Cryptographic identifier must be non-reversible — cannot be used to reveal identity
 - [ ] Voting records stored separately from identity — votes must not be linkable to a person, even internally
 - [ ] Full GDPR Article 9 compliance (special category biometric data)
 
-### Verification Levels
+#### Verification Levels
 - [ ] **Level 1 — Unverified:** browse and read only
 - [ ] **Level 2 — Email verified:** browse, read, set alerts, bookmark
 - [ ] **Level 3 — Identity verified:** can vote on national issues
 
----
-
-## Responsive Design & Native App
+### Responsive Design & Native App
 
 - [ ] Plan for an eventual native app (React Native or similar)
 
----
-
-## Core Features
-
 ### Public Vote Engine
+
 - [ ] National government vote scheduled on a regular basis — citizens choose between registered political parties
 - [ ] Shadow parliament: citizens vote on the same bills / regulations and motions currently before parliament
 - [ ] Live results of parliament votes shown alongside public position
@@ -50,31 +96,24 @@ This file is for Claude Code to reference between sessions. It tracks outstandin
 - [ ] Comparison view: platform result vs. contemporary polling data vs. actual parliamentary vote
 
 ### Vote Integrity
+
 - [ ] Votes committed to an append-only, immutable log
 - [ ] Blockchain anchoring for a full audit trail
+- [ ] Daily hash anchoring of vote tallies, as a cheaper alternative to blockchain
 - [ ] Results cannot be deleted or retroactively altered
 - [ ] Public audit: vote tallies independently verifiable by anyone
 
+The `votes` table is already append-only at the database layer (insert and select own row only). The public audit trail is not built yet.
+
 ### Anti-Manipulation
+
 - [ ] Anomaly detection: sudden vote surges flagged for review
 - [ ] Results hidden until after the user has voted (no social pressure — exit poll model)
 - [ ] All vote questions written to a strict neutrality standard
 
+The board UI currently shows tallies without waiting for a vote (`revealed = true`).
+
 ### Government Activity Feed
+
 - [ ] Real-time stream of parliamentary activity
 - [ ] Breaking alerts for major votes, emergency legislation, and budget announcements
-
-### Bill & Legislation Tracker
-- [x] Database schema — `bills`, `bill_stages`, `bill_stage_sittings`, `parliamentary_divisions` tables (`001_bill_tracking.sql`)
-- [x] Migration runner (`backend/migrate.py`) — run before server start; wire as Fly.io `release_command`
-- [x] **Run migration** — applied `001`–`004` to the Supabase project provisioned via the Vercel Marketplace integration (currently a test/dev database, not production)
-- [x] `ParliamentClient` — async HTTP wrapper for Parliament Bills API + Commons/Lords Votes APIs + Statutory Instruments API
-- [x] `BillSyncService` — upserts bills and stages from Parliament API; RSS poll every 5 min + nightly full sync
-- [x] `DivisionSyncService` — matches Commons/Lords division results to bill stages via title + date search; now chained into both scheduled jobs, not just the manual admin trigger
-- [x] `RegulationSyncService` — syncs statutory instruments; 30 min recent-window poll (no updated-since filter exists on that API)
-- [x] `APScheduler` — RSS poll + division sync every 5 min, nightly full sync at 02:00, regulation sync every 30 min
-- [x] REST API — bills, regulations, votes (cast/tally/my-votes/gated result), `GET /api/v1/votes/recent` (anonymized, for the live badge feed below)
-- [ ] **Frontend live-update polling** — client component that polls `GET /api/v1/votes/recent` on an interval to (a) show a temporary "someone just voted yes/no" badge, and (b) refresh the bill/regulation tables without a manual page reload. Backend side already exists; today the frontend only fetches server-side with a 60s ISR cache, so the page never updates itself while open.
-- [ ] **Distinguish "no division called" from "not yet synced"** — `GET /bills/{bill_id}/result` (`backend/api/v1/bills.py:168-172`) silently drops any stage with zero divisions from its response, and `DivisionSyncService` never records anything when its search comes back empty. A bill that passed a stage "on the nod" (no MP forced a vote — common at Second Reading) is currently indistinguishable, in both the API payload and the DB, from a stage whose division just hasn't been synced yet. Add a `checked_no_division` marker (or similar) once the sync has searched a stage's window and found nothing, so the eventual results UI (`ParliamentBillResult` — defined in `frontend/src/app/types/parliament.ts` but not yet consumed anywhere) can show "Parliament agreed without a vote" instead of silently omitting the stage.
-- [ ] **Bill sync is dropping bills** — confirmed 2026-08-09: 12 bills from the live current session (40) are missing entirely from the `bills` table, despite most having a `lastUpdate` in July 2026 — well inside the RSS-poll (5 min) + nightly full sync window. Missing IDs: 3094 (High Speed Rail Crewe–Manchester, reintroduced), 3381 (Royal Albert Hall [HL], motion to revive), 3896 (City of London Markets, Report stage), 3897 (Malvern Hills [HL], motion to revive), 4019 (Public Office Accountability, 2nd reading), 4022 (Northern Ireland Troubles, Committee of the whole House), 4030 (Railways Bill, Committee stage), 4035 (Cyber Security and Resilience NIS, Committee stage), 4044 (Cheltenham BC Markets, 3rd reading), 4065 (Armed Forces Bill, Committee stage), 4080 (Representation of the People, Report stage), 4083 (Courts and Tribunals, Report stage). Root cause not yet diagnosed — suspect the RSS feed the 5-min poll relies on doesn't emit events for reintroduced/revived bills or certain Private Bills, and the nightly full sync (`sync_all_active`) isn't backfilling them either. Needs investigation, then a one-off backfill via `sync_single_bill` for the IDs above.
-- [ ] **Stale prior-session bills read as still active** — the DB is carrying 54 bills from sessions 39, 37, and 36 that are still flagged `is_act=false, is_defeated=false, bill_withdrawn=null` (i.e. "active" by our current definition), even though they lapsed when Parliament moved on to the current session (40). Parliament's API never marks a lapsed bill as withdrawn, so nothing currently tells our sync to stop counting them. This inflates every "bills currently before Parliament" count that relies on `get_active_bill_ids()` (`backend/services/bill_sync.py:75-85`) or the equivalent frontend logic. Likely fix: scope "active" queries to the current `introduced_session_id` (or explicitly exclude prior sessions once a new one is confirmed underway).
