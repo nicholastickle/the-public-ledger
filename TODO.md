@@ -28,7 +28,7 @@ Public API snapshot on 31 December 2026 (`GET /api/v1/bills` and `/regulations`,
 
 These are the next few jobs.
 
-- [ ] **Fix HTTPS on thepublicledger.co.uk** — `https://thepublicledger.co.uk` and `https://www.thepublicledger.co.uk` fail the TLS handshake. The site itself works on `https://the-public-ledger-omega.vercel.app`, and `http://thepublicledger.co.uk` still responds. Point the custom domain at Vercel and get a valid certificate so the public name works over HTTPS.
+- [ ] **Choose and buy a custom domain** — `thepublicledger.co.uk` does not appear to be ours (registered via Porkbun on 18 Sep 2026 by an unknown owner; it only shows a parked page). It has been removed from the sitemap and from the backend's `CORS_ORIGINS`. Once a domain is bought: add it to the Vercel project, set `NEXT_PUBLIC_SITE_URL`, and add it to `CORS_ORIGINS` on Fly.
 
 - [ ] **Stale prior-session bills read as still active** — still true. The public API currently returns 515 bills for `status=active`. Only 204 of those are from the current session (40). The other 311 are from sessions 39, 38, 37, and 36, still flagged `is_act=false`, `is_defeated=false`, `bill_withdrawn=null`. Parliament's API never marks a lapsed bill as withdrawn, so sync never stops counting them. This inflates every "bills currently before Parliament" count that uses `get_active_bill_ids()` or the same frontend rule (`!is_act && !is_defeated && !bill_withdrawn`). Likely fix: scope "active" to the current `introduced_session_id`, or exclude prior sessions once a new one is underway.
 
