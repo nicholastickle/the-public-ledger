@@ -7,7 +7,7 @@ import { fetchBills, fetchRegulations } from './lib/api';
 export default async function Home() {
   const [bills, regulations] = await Promise.all([
     fetchBills({ status: 'active', take: 24 }),
-    fetchRegulations({ status: 'pending', take: 24 }),
+    fetchRegulations({ take: 24 }),
   ]);
 
   return (

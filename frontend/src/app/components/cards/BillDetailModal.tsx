@@ -44,7 +44,8 @@ export default function BillDetailModal({ bill, votes, voted, onVote, onClose }:
 
   let closedNote: string | undefined;
   if (!vOpen) {
-    if (bill.is_act) closedNote = 'This bill received Royal Assent — voting has closed.';
+    if (bill.passed_under_parliament_acts) closedNote = 'This bill passed under the Parliament Acts — voting has closed.';
+    else if (bill.is_act) closedNote = 'This bill received Royal Assent — voting has closed.';
     else if (bill.is_defeated) closedNote = 'This bill was defeated — voting has closed.';
     else closedNote = 'This bill was withdrawn before a public vote could be cast.';
   }

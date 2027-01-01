@@ -63,6 +63,8 @@ class BillSummary(BaseModel):
     bill_withdrawn: str | None
     parliament_last_update: str | None
     detail_url: str | None
+    passed_under_parliament_acts: bool = False
+    parliament_acts_signal: str | None = None
 
 
 class BillDetail(BillSummary):
@@ -82,7 +84,8 @@ async def list_bills(
     db = request.app.state.supabase
     query = db.table("bills").select(
         "id, short_title, long_title, originating_house, current_house, "
-        "current_stage_name, is_act, is_defeated, bill_withdrawn, parliament_last_update, detail_url"
+        "current_stage_name, is_act, is_defeated, bill_withdrawn, parliament_last_update, detail_url, "
+        "passed_under_parliament_acts, parliament_acts_signal"
     )
 
     if status == "active":
@@ -119,7 +122,8 @@ async def get_bill(bill_id: int, request: Request) -> dict:
         .select(
             "id, short_title, long_title, originating_house, current_house, "
             "current_stage_name, is_act, is_defeated, bill_withdrawn, "
-            "parliament_last_update, detail_url, introduced_session_id, summary"
+            "parliament_last_update, detail_url, introduced_session_id, summary, "
+            "passed_under_parliament_acts, parliament_acts_signal"
         )
         .eq("id", bill_id)
         .single()

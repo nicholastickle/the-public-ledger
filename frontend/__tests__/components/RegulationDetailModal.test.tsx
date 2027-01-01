@@ -193,6 +193,47 @@ describe('RegulationDetailModal', () => {
     expect(container.querySelector('.stage-outcome')).not.toBeInTheDocument();
   });
 
+  it('shows a stored approval outcome', () => {
+    render(
+      <RegulationDetailModal
+        regulation={{ ...MADE_REG, status: 'approved', outcome: 'approved' }}
+        voted={null}
+        onVote={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText('Approved by Parliament')).toBeInTheDocument();
+  });
+
+  it('keeps a rejected prayer visible after the instrument is approved', () => {
+    render(
+      <RegulationDetailModal
+        regulation={{ ...MADE_REG, status: 'approved', outcome: 'approved', prayer_status: 'rejected' }}
+        voted={null}
+        onVote={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText('Approved by Parliament · Prayer motion rejected')).toBeInTheDocument();
+  });
+
+  it('shows a sifting recommendation and the re-laid instrument link', () => {
+    render(
+      <RegulationDetailModal
+        regulation={{
+          ...PENDING_REG,
+          procedure: 'negative',
+          sifting_result: 'affirmative_recommended',
+          followed_by_instrument_id: 'TlDkHe4Y',
+        }}
+        voted={null}
+        onVote={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText(/Sifting recommended the affirmative procedure; the instrument was re-laid/)).toBeInTheDocument();
+  });
+
   it('renders the step history on the Stages tab', () => {
     render(<RegulationDetailModal regulation={MADE_REG} voted={null} onVote={() => {}} onClose={() => {}} />);
     openStagesTab();

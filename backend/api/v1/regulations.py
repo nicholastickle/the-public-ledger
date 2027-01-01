@@ -1,5 +1,7 @@
 import logging
 
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
@@ -8,6 +10,10 @@ from core.dependencies import require_admin_key
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+# Keep concluded instruments on the default list for this long so outcomes
+# remain visible after the parliamentary process ends.
+OUTCOME_RETENTION_DAYS = 90
 
 
 def _map_procedure(name: str | None) -> str:
@@ -36,6 +42,11 @@ def _map_procedure(name: str | None) -> str:
 
 
 def _derive_status(row: dict) -> str:
+    outcome = row.get("outcome")
+    if outcome in ("approved", "annulled", "withdrawn"):
+        return outcome
+    if outcome in ("made", "revoked", "not_approved", "lapsed"):
+        return "made" if outcome == "made" else outcome
     # Live instruments are those still before Parliament. Made-negative SIs
     # have a paper_made_date while the prayer window is still open, so
     # "pending" tracks parliamentary_process_concluded rather than made date.
@@ -72,6 +83,15 @@ def _to_response(row: dict) -> dict:
         "last_update": row.get("updated_at"),
         "detail_url": row.get("detail_url"),
         "paper_number": row.get("paper_number"),
+        "outcome": row.get("outcome"),
+        "outcome_date": row.get("outcome_date"),
+        "prayer_status": row.get("prayer_status"),
+        "came_into_force": row.get("came_into_force"),
+        "sifting_result": row.get("sifting_result"),
+        "sifting_deadline": row.get("sifting_deadline"),
+        "recommended_for_procedure_change": row.get("recommended_for_procedure_change"),
+        "preceded_by_instrument_id": row.get("preceded_by_instrument_id"),
+        "followed_by_instrument_id": row.get("followed_by_instrument_id"),
     }
 
 
@@ -88,12 +108,23 @@ class RegulationSummary(BaseModel):
     last_update: str | None
     detail_url: str | None
     paper_number: int | None
+    outcome: str | None = None
+    outcome_date: str | None = None
+    prayer_status: str | None = None
+    came_into_force: bool | None = None
+    sifting_result: str | None = None
+    sifting_deadline: str | None = None
+    recommended_for_procedure_change: bool | None = None
+    preceded_by_instrument_id: str | None = None
+    followed_by_instrument_id: str | None = None
 
 
 @router.get("/regulations", response_model=list[RegulationSummary])
 async def list_regulations(
     request: Request,
-    status: str | None = Query(None, pattern="^(pending|approved|made|annulled|withdrawn)$"),
+    status: str | None = Query(
+        None, pattern="^(pending|approved|made|annulled|withdrawn|revoked|not_approved|lapsed)$"
+    ),
     procedure: str | None = Query(None, pattern="^(affirmative|negative|super-affirmative|none)$"),
     skip: int = Query(0, ge=0),
     take: int = Query(20, ge=1, le=100),
@@ -106,17 +137,27 @@ async def list_regulations(
     query = db.table("regulations").select(
         "id, title, enabling_act_names, procedure_name, commons_laying_date, "
         "lords_laying_date, paper_made_date, detail_url, updated_at, paper_number, "
-        "parliamentary_process_concluded"
+        "parliamentary_process_concluded, outcome, outcome_date, prayer_status, "
+        "came_into_force, sifting_result, sifting_deadline, recommended_for_procedure_change, "
+        "preceded_by_instrument_id, followed_by_instrument_id, process_concluded_at"
     )
 
     if status == "pending":
         query = query.eq("parliamentary_process_concluded", False)
     elif status == "made":
         query = query.eq("parliamentary_process_concluded", True)
-    elif status in ("approved", "annulled", "withdrawn"):
-        # Not derivable from what the SI API gives us today (see module docstring
-        # in regulation_sync.py) — nothing can ever match, so return early.
-        return []
+    elif status in ("approved", "annulled", "withdrawn", "revoked", "not_approved", "lapsed"):
+        query = query.eq("outcome", status)
+    else:
+        # Default list: live instruments plus recently concluded ones so
+        # outcomes stay visible for OUTCOME_RETENTION_DAYS.
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=OUTCOME_RETENTION_DAYS)).isoformat()
+        query = query.or_(
+            "parliamentary_process_concluded.eq.false,"
+            f"process_concluded_at.gte.{cutoff},"
+            "and(parliamentary_process_concluded.eq.true,process_concluded_at.is.null,"
+            f"updated_at.gte.{cutoff})"
+        )
 
     if procedure == "none":
         query = query.not_.ilike("procedure_name", "%affirmative%").not_.ilike("procedure_name", "%negative%")
@@ -139,7 +180,9 @@ async def get_regulation(regulation_id: str, request: Request) -> dict:
         .select(
             "id, title, enabling_act_names, procedure_name, commons_laying_date, "
             "lords_laying_date, paper_made_date, detail_url, updated_at, "
-            "parliamentary_process_concluded"
+            "parliamentary_process_concluded, outcome, outcome_date, prayer_status, "
+            "came_into_force, sifting_result, sifting_deadline, recommended_for_procedure_change, "
+            "preceded_by_instrument_id, followed_by_instrument_id"
         )
         .eq("id", regulation_id)
         .single()

@@ -4,6 +4,7 @@ import re
 from supabase import Client
 
 from services.db_query import bill_in_session, fetch_all_rows
+from services.parliament_acts import detect_parliament_acts
 from services.parliament_client import ParliamentClient
 from services.sync_health import SyncHealthService
 
@@ -74,7 +75,8 @@ class BillSyncService:
                 try:
                     await self._upsert_bill(item)
                     if bill_id is not None:
-                        await self._sync_stages(int(bill_id))
+                        stages = await self._sync_stages(int(bill_id))
+                        await self._mark_parliament_acts(item, stages)
                         seen_ids.append(int(bill_id))
                     synced += 1
                 except Exception:
@@ -200,7 +202,8 @@ class BillSyncService:
     async def sync_single_bill(self, bill_id: int) -> None:
         bill_data = await self._parliament.get_bill(bill_id)
         await self._upsert_bill(bill_data)
-        await self._sync_stages(bill_id)
+        stages = await self._sync_stages(bill_id)
+        await self._mark_parliament_acts(bill_data, stages)
 
     async def _upsert_bill(self, data: dict) -> None:
         current_stage = data.get("currentStage") or {}
@@ -227,7 +230,22 @@ class BillSyncService:
         }
         self._db.table("bills").upsert(row, on_conflict="id").execute()
 
-    async def _sync_stages(self, bill_id: int) -> None:
+    async def _mark_parliament_acts(self, bill: dict, stages: list[dict]) -> None:
+        publications: list[dict] = []
+        if bill.get("isAct"):
+            try:
+                publications = await self._parliament.get_bill_publications(bill["billId"])
+            except Exception:
+                logger.exception("Failed to fetch publications for bill %s", bill.get("billId"))
+        flagged, signal = detect_parliament_acts(bill, stages, publications)
+        self._db.table("bills").update(
+            {
+                "passed_under_parliament_acts": flagged,
+                "parliament_acts_signal": signal,
+            }
+        ).eq("id", bill["billId"]).execute()
+
+    async def _sync_stages(self, bill_id: int) -> list[dict]:
         try:
             stages = await self._parliament.get_bill_stages(bill_id)
         except Exception:
@@ -255,3 +273,4 @@ class BillSyncService:
                         {"bill_stage_id": stage["id"], "sitting_date": sitting_date},
                         on_conflict="bill_stage_id,sitting_date",
                     ).execute()
+        return stages

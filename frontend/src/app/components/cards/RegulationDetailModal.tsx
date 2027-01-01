@@ -29,7 +29,35 @@ const TABS: { key: TabKey; label: string }[] = [
 
 /** What ended the instrument's passage and where, for the banner under the
  *  passage diagram. Null while it is still live or has been made. */
+function prayerNote(reg: ParliamentRegulation): string | null {
+  if (reg.prayer_status === 'tabled') return 'Prayer motion tabled';
+  if (reg.prayer_status === 'debated') return 'Prayer motion debated';
+  if (reg.prayer_status === 'rejected') return 'Prayer motion rejected';
+  if (reg.prayer_status === 'succeeded') return 'Prayer motion carried';
+  if (reg.prayer_status === 'withdrawn') return 'Prayer motion withdrawn';
+  return null;
+}
+
 function regulationOutcome(reg: ParliamentRegulation): string | null {
+  const prayer = prayerNote(reg);
+  if (reg.outcome === 'approved') {
+    return prayer ? `Approved by Parliament · ${prayer}` : 'Approved by Parliament';
+  }
+  if (reg.outcome === 'annulled') return 'Annulled during the objection period';
+  if (reg.outcome === 'withdrawn') return 'Withdrawn';
+  if (reg.outcome === 'revoked') return 'Revoked';
+  if (reg.outcome === 'not_approved') return 'Not approved';
+  if (reg.outcome === 'lapsed') return 'Lapsed at the end of the session';
+  if (reg.outcome === 'made') {
+    return prayer ? `Made · ${prayer}` : null;
+  }
+  if (prayer) return prayer;
+  if (reg.sifting_result === 'affirmative_recommended') {
+    return reg.followed_by_instrument_id
+      ? 'Sifting recommended the affirmative procedure; the instrument was re-laid'
+      : 'Sifting recommended the affirmative procedure';
+  }
+  if (reg.sifting_result === 'negative_agreed') return 'Sifting agreed the negative procedure';
   if (reg.status !== 'annulled' && reg.status !== 'withdrawn') return null;
   const phase = reg.procedure === 'affirmative' ? 'at the approval stage' : 'during the objection period';
   return `${reg.status === 'annulled' ? 'Annulled' : 'Withdrawn'} ${phase}`;
@@ -69,6 +97,8 @@ export default function RegulationDetailModal({ regulation, votes, voted, onVote
     if (regulation.status === 'made' || regulation.status === 'approved') closedNote = 'This instrument has been approved — voting has closed.';
     else if (regulation.status === 'annulled') closedNote = 'This instrument was annulled — voting has closed.';
     else if (regulation.status === 'withdrawn') closedNote = 'This instrument was withdrawn before a public vote could be cast.';
+    else if (regulation.status === 'revoked') closedNote = 'This instrument was revoked — voting has closed.';
+    else if (regulation.status === 'not_approved' || regulation.status === 'lapsed') closedNote = 'This instrument did not complete its parliamentary approval — voting has closed.';
   }
 
   return (

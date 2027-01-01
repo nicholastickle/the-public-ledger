@@ -179,6 +179,9 @@ export function regulationPhase(reg: ParliamentRegulation): string {
   if (reg.status === 'made') return 'Made';
   if (reg.status === 'annulled') return 'Annulled';
   if (reg.status === 'withdrawn') return 'Withdrawn';
+  if (reg.status === 'revoked') return 'Revoked';
+  if (reg.status === 'not_approved') return 'Not approved';
+  if (reg.status === 'lapsed') return 'Lapsed';
   return 'Pending';
 }
 
@@ -205,6 +208,8 @@ export function regulationStatus(reg: ParliamentRegulation): { label: string; co
   if (reg.status === 'made' || reg.status === 'approved') return { label: reg.status === 'approved' ? 'Approved' : 'Made', color: '#10B981', glow: '#10B98166' };
   if (reg.status === 'annulled') return { label: 'Annulled', color: '#EF4444', glow: '#EF444466' };
   if (reg.status === 'withdrawn') return { label: 'Withdrawn', color: '#6B7280', glow: '#6B728066' };
+  if (reg.status === 'revoked') return { label: 'Revoked', color: '#EF4444', glow: '#EF444466' };
+  if (reg.status === 'not_approved' || reg.status === 'lapsed') return { label: reg.status === 'lapsed' ? 'Lapsed' : 'Not approved', color: '#6B7280', glow: '#6B728066' };
   return { label: 'Pending', color: '#D4AF37', glow: '#D4AF3766' };
 }
 
