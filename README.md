@@ -110,6 +110,8 @@ make reset    # wipe the local database and recreate the empty tables
 
 `backend/migrations/` is the only schema source. The local stack applies those files with `migrate.py`, the same runner production uses. Do not copy them into `supabase/migrations/`.
 
+The tracker keeps every bill in the current parliamentary session (all bill types, including carry-over and revival) and every statutory instrument whose parliamentary process has not concluded. `GET /api/v1/health` reports last successful sync times and counts. After a backend deploy, trigger `POST /api/v1/admin/sync` and `POST /api/v1/admin/regulations/sync` once to backfill.
+
 To apply a new migration on an already-running local stack: `git pull`, then `make migrate`. In local Studio (`http://127.0.0.1:54323`) the `_migrations` table should no longer show as unrestricted after migration 006.
 
 #### Reset the local database

@@ -7,6 +7,7 @@ from services.regulation_sync import RegulationSyncService
 def _make_service() -> tuple[RegulationSyncService, MagicMock, AsyncMock]:
     db = MagicMock()
     db.table.return_value.upsert.return_value.execute.return_value = MagicMock()
+    db.table.return_value.update.return_value.eq.return_value.execute.return_value = MagicMock()
     parliament = AsyncMock()
     return RegulationSyncService(db, parliament), db, parliament
 
@@ -38,10 +39,12 @@ _SAMPLE_DETAIL = {
 async def test_sync_recent_upserts_summary_fields() -> None:
     service, db, parliament = _make_service()
     parliament.get_statutory_instruments.side_effect = [
-        {"items": [{"value": _SAMPLE_SUMMARY}]},
-        {"items": []},
-        {"items": []},
+        {"items": [{"value": _SAMPLE_SUMMARY}], "totalResults": 1},
     ]
+    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
+        {"id": "ht3Ga2ie"}
+    ]
+    db.table.return_value.select.return_value.is_.return_value.execute.return_value.data = []
 
     await service.sync_recent()
 
@@ -50,12 +53,33 @@ async def test_sync_recent_upserts_summary_fields() -> None:
     assert upserted["title"] == "Town and Country Planning (Amendment) Order 2026"
     assert upserted["procedure_name"] == "Made negative"
     assert upserted["paper_number"] == 896
+    assert upserted["parliamentary_process_concluded"] is False
+    kwargs = parliament.get_statutory_instruments.call_args.kwargs
+    assert kwargs["parliamentary_process_concluded"] is False
+
+
+@pytest.mark.asyncio
+async def test_sync_recent_pages_until_total_results() -> None:
+    service, db, parliament = _make_service()
+    page1 = [{"value": {**_SAMPLE_SUMMARY, "id": f"id-{i}"}} for i in range(50)]
+    parliament.get_statutory_instruments.side_effect = [
+        {"items": page1, "totalResults": 51},
+        {"items": [{"value": {**_SAMPLE_SUMMARY, "id": "id-50"}}], "totalResults": 51},
+    ]
+    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = []
+    db.table.return_value.select.return_value.is_.return_value.execute.return_value.data = []
+
+    result = await service.sync_recent()
+    assert result["live"] == 51
+    assert parliament.get_statutory_instruments.await_count == 2
 
 
 @pytest.mark.asyncio
 async def test_sync_recent_stops_when_a_page_is_empty() -> None:
-    service, _, parliament = _make_service()
-    parliament.get_statutory_instruments.return_value = {"items": []}
+    service, db, parliament = _make_service()
+    parliament.get_statutory_instruments.return_value = {"items": [], "totalResults": 0}
+    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = []
+    db.table.return_value.select.return_value.is_.return_value.execute.return_value.data = []
 
     await service.sync_recent()
 
@@ -65,7 +89,7 @@ async def test_sync_recent_stops_when_a_page_is_empty() -> None:
 @pytest.mark.asyncio
 async def test_sync_details_backfills_detail_url_and_enabling_acts() -> None:
     service, db, parliament = _make_service()
-    db.table.return_value.select.return_value.order.return_value.limit.return_value.execute.return_value.data = [
+    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
         {"id": "ht3Ga2ie"}
     ]
     parliament.get_statutory_instrument.return_value = {"value": _SAMPLE_DETAIL}
@@ -81,7 +105,7 @@ async def test_sync_details_backfills_detail_url_and_enabling_acts() -> None:
 @pytest.mark.asyncio
 async def test_sync_details_skips_failed_fetches() -> None:
     service, db, parliament = _make_service()
-    db.table.return_value.select.return_value.order.return_value.limit.return_value.execute.return_value.data = [
+    db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = [
         {"id": "bad-id"}
     ]
     parliament.get_statutory_instrument.side_effect = Exception("boom")

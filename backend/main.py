@@ -14,6 +14,7 @@ from services.division_sync import DivisionSyncService
 from services.parliament_client import ParliamentClient
 from services.regulation_sync import RegulationSyncService
 from services.scheduler import create_scheduler
+from services.sync_health import SyncHealthService
 from services.vote_service import VoteService
 
 logging.basicConfig(level=logging.INFO)
@@ -28,20 +29,28 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     parliament = ParliamentClient(http_client)
     supabase = create_client(settings.supabase_url, settings.supabase_service_role_key)
 
-    bill_sync = BillSyncService(supabase, parliament)
+    sync_health = SyncHealthService(supabase)
+    bill_sync = BillSyncService(supabase, parliament, sync_health)
     division_sync = DivisionSyncService(supabase, parliament)
     regulation_sync = RegulationSyncService(supabase, parliament)
     vote_service = VoteService(supabase)
 
     app.state.supabase = supabase
     app.state.parliament = parliament
+    app.state.sync_health = sync_health
     app.state.bill_sync = bill_sync
     app.state.division_sync = division_sync
     app.state.regulation_sync = regulation_sync
     app.state.vote_service = vote_service
 
-    scheduler = create_scheduler(bill_sync, division_sync, regulation_sync)
+    try:
+        await bill_sync.resolve_current_session_id()
+    except Exception:
+        logger.exception("Could not resolve current parliamentary session at startup")
+
+    scheduler = create_scheduler(bill_sync, division_sync, regulation_sync, sync_health)
     scheduler.start()
+    app.state.scheduler = scheduler
     logger.info("Scheduler started")
 
     yield

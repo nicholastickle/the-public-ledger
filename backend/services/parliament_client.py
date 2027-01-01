@@ -1,5 +1,6 @@
+import asyncio
 import logging
-from datetime import date
+from datetime import date, datetime, timezone
 from xml.etree import ElementTree
 
 import httpx
@@ -10,47 +11,139 @@ BILLS_API_BASE = "https://bills-api.parliament.uk/api/v1"
 COMMONS_VOTES_BASE = "https://commonsvotes-api.parliament.uk"
 LORDS_VOTES_BASE = "https://lordsvotes-api.parliament.uk"
 STATUTORY_INSTRUMENTS_API_BASE = "https://statutoryinstruments-api.parliament.uk/api/v2"
+WHATSON_SESSION_URL = "https://whatson-api.parliament.uk/calendar/sessions/fordate.json/{day}"
+
+_BILL_ID_MARKER = "/bills/"
 
 
 class ParliamentClient:
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
 
+    async def _get(self, url: str, params: dict | None = None) -> httpx.Response:
+        """GET with a short retry so a single timeout does not abort a sync pass."""
+        last_error: Exception | None = None
+        for attempt in range(3):
+            try:
+                response = await self._client.get(url, params=params)
+                response.raise_for_status()
+                return response
+            except (httpx.HTTPError, httpx.TimeoutException) as exc:
+                last_error = exc
+                logger.warning("Parliament GET failed (attempt %d) %s: %s", attempt + 1, url, exc)
+                if attempt < 2:
+                    await asyncio.sleep(0.4 * (2 ** attempt))
+        assert last_error is not None
+        raise last_error
+
     async def get_bills(
         self,
         skip: int = 0,
         take: int = 50,
         sort_order: str = "DateUpdatedDescending",
+        session: int | None = None,
     ) -> dict:
         params: dict = {"Skip": skip, "Take": take, "SortOrder": sort_order}
-        response = await self._client.get(f"{BILLS_API_BASE}/Bills", params=params)
-        response.raise_for_status()
+        if session is not None:
+            params["Session"] = session
+        response = await self._get(f"{BILLS_API_BASE}/Bills", params=params)
         return response.json()
 
     async def get_bill(self, bill_id: int) -> dict:
-        response = await self._client.get(f"{BILLS_API_BASE}/Bills/{bill_id}")
-        response.raise_for_status()
+        response = await self._get(f"{BILLS_API_BASE}/Bills/{bill_id}")
         return response.json()
 
     async def get_bill_stages(self, bill_id: int) -> list[dict]:
-        response = await self._client.get(f"{BILLS_API_BASE}/Bills/{bill_id}/Stages")
-        response.raise_for_status()
-        return response.json().get("items") or []
+        """All stages for a bill. The Stages endpoint defaults to Take=20, which
+        silently truncates carry-over and ping-pong bills, so this pages until
+        totalResults is exhausted."""
+        items: list[dict] = []
+        skip = 0
+        take = 50
+        while True:
+            response = await self._get(
+                f"{BILLS_API_BASE}/Bills/{bill_id}/Stages",
+                params={"Skip": skip, "Take": take},
+            )
+            payload = response.json()
+            page = payload.get("items") or []
+            items.extend(page)
+            total = payload.get("totalResults", len(items))
+            skip += take
+            if not page or skip >= total:
+                break
+        return items
 
     async def get_rss_updated_bill_ids(self) -> list[int]:
-        response = await self._client.get(f"{BILLS_API_BASE}/Rss/allbills.rss")
-        response.raise_for_status()
+        """Bill IDs from the Parliament 'all bills' feed.
+
+        The live feed is RSS 2.0 (`<item><link>https://bills.parliament.uk/bills/N</link>`),
+        not Atom. An earlier parser only looked for Atom `<link href=...>`, so the
+        5-minute poll extracted zero IDs and never updated anything.
+        """
+        response = await self._get(f"{BILLS_API_BASE}/Rss/allbills.rss")
         root = ElementTree.fromstring(response.text)
         bill_ids: list[int] = []
-        # RSS links are like https://bills.parliament.uk/bills/3737
+
+        def _add_from_url(url: str) -> None:
+            if _BILL_ID_MARKER not in url.lower():
+                return
+            try:
+                bill_ids.append(int(url.rstrip("/").split("/")[-1]))
+            except ValueError:
+                pass
+
+        for item in root.iter("item"):
+            link = item.find("link")
+            guid = item.find("guid")
+            if link is not None:
+                _add_from_url((link.text or "").strip() or (link.get("href") or ""))
+            elif guid is not None:
+                _add_from_url((guid.text or "").strip())
+
         for link in root.iter("{http://www.w3.org/2005/Atom}link"):
-            href = link.get("href", "")
-            if "/bills/" in href.lower():
-                try:
-                    bill_ids.append(int(href.rstrip("/").split("/")[-1]))
-                except ValueError:
-                    pass
-        return list(set(bill_ids))
+            _add_from_url(link.get("href") or (link.text or ""))
+
+        # Preserve order while dropping duplicates.
+        seen: set[int] = set()
+        unique: list[int] = []
+        for bill_id in bill_ids:
+            if bill_id not in seen:
+                seen.add(bill_id)
+                unique.append(bill_id)
+        return unique
+
+    async def get_current_session_id(self, on_day: date | None = None) -> int | None:
+        """Current parliamentary session from the What's On calendar API."""
+        day = (on_day or datetime.now(timezone.utc).date()).isoformat()
+        try:
+            response = await self._get(WHATSON_SESSION_URL.format(day=day))
+            payload = response.json()
+        except Exception:
+            logger.exception("Failed to fetch current parliamentary session")
+            return None
+        session_id = payload.get("SessionId") or payload.get("sessionId")
+        try:
+            return int(session_id) if session_id is not None else None
+        except (TypeError, ValueError):
+            return None
+
+    async def list_session_bill_ids(self, session_id: int) -> list[int]:
+        ids: list[int] = []
+        skip = 0
+        take = 50
+        while True:
+            data = await self.get_bills(skip=skip, take=take, session=session_id)
+            items = data.get("items") or []
+            for item in items:
+                bill_id = item.get("billId")
+                if bill_id is not None:
+                    ids.append(int(bill_id))
+            total = data.get("totalResults", 0)
+            skip += take
+            if not items or skip >= total:
+                break
+        return ids
 
     async def search_commons_divisions(
         self,
@@ -66,11 +159,10 @@ class ParliamentClient:
             params["queryParameters.startDate"] = from_date.isoformat()
         if to_date:
             params["queryParameters.endDate"] = to_date.isoformat()
-        response = await self._client.get(
+        response = await self._get(
             f"{COMMONS_VOTES_BASE}/data/divisions.json/search",
             params=params,
         )
-        response.raise_for_status()
         return response.json()
 
     async def search_lords_divisions(
@@ -87,26 +179,30 @@ class ParliamentClient:
             params["StartDate"] = from_date.isoformat()
         if to_date:
             params["EndDate"] = to_date.isoformat()
-        response = await self._client.get(
+        response = await self._get(
             f"{LORDS_VOTES_BASE}/data/Divisions/search",
             params=params,
         )
-        response.raise_for_status()
         return response.json()
 
-    async def get_statutory_instruments(self, skip: int = 0, take: int = 20) -> dict:
-        """List statutory instruments. No "updated since" or sort-by-recency filter
-        exists on this API, so cadence relies on a full paginated re-fetch."""
-        params = {"Skip": skip, "Take": take}
-        response = await self._client.get(
+    async def get_statutory_instruments(
+        self,
+        skip: int = 0,
+        take: int = 20,
+        parliamentary_process_concluded: bool | None = None,
+    ) -> dict:
+        """List statutory instruments. Pass parliamentary_process_concluded=False
+        to page the instruments currently before Parliament."""
+        params: dict = {"Skip": skip, "Take": take}
+        if parliamentary_process_concluded is not None:
+            params["ParliamentaryProcessConcluded"] = str(parliamentary_process_concluded).lower()
+        response = await self._get(
             f"{STATUTORY_INSTRUMENTS_API_BASE}/StatutoryInstrument", params=params
         )
-        response.raise_for_status()
         return response.json()
 
     async def get_statutory_instrument(self, instrument_id: str) -> dict:
-        response = await self._client.get(
+        response = await self._get(
             f"{STATUTORY_INSTRUMENTS_API_BASE}/StatutoryInstrument/{instrument_id}"
         )
-        response.raise_for_status()
         return response.json()

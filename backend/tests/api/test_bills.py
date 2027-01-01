@@ -30,6 +30,18 @@ def _setup_list_mock(mock_db: MagicMock, rows: list[dict]) -> None:
         .execute.return_value
         .data
     ) = rows
+    (
+        mock_db.table.return_value
+        .select.return_value
+        .eq.return_value
+        .eq.return_value
+        .is_.return_value
+        .or_.return_value
+        .order.return_value
+        .range.return_value
+        .execute.return_value
+        .data
+    ) = rows
 
 
 def test_list_bills_returns_200(test_client) -> None:

@@ -4,6 +4,7 @@ import re
 from supabase import Client
 
 from services.parliament_client import ParliamentClient
+from services.sync_health import SyncHealthService
 
 logger = logging.getLogger(__name__)
 
@@ -23,32 +24,114 @@ def _house_name(value: object) -> str | None:
 
 
 class BillSyncService:
-    def __init__(self, supabase: Client, parliament: ParliamentClient) -> None:
+    def __init__(
+        self,
+        supabase: Client,
+        parliament: ParliamentClient,
+        health: SyncHealthService | None = None,
+    ) -> None:
         self._db = supabase
         self._parliament = parliament
+        self._health = health
 
-    async def sync_all_active(self) -> None:
-        """Fetch all bills from the Parliament API and upsert to DB."""
-        logger.info("Starting full bill sync")
+    async def resolve_current_session_id(self) -> int | None:
+        session_id = await self._parliament.get_current_session_id()
+        if session_id is None and self._health is not None:
+            stored = self._health.get_state("current_session_id")
+            if isinstance(stored, int):
+                session_id = stored
+            elif isinstance(stored, dict) and stored.get("id") is not None:
+                session_id = int(stored["id"])
+        if session_id is not None and self._health is not None:
+            self._health.set_state("current_session_id", session_id)
+        return session_id
+
+    async def sync_all_active(self) -> dict:
+        """Reconcile every bill in the current parliamentary session.
+
+        Pages `GET /Bills?Session=<current>` (all bill types, including
+        carry-over / revived / private / hybrid) and upserts each bill plus
+        its full stage list. One bill failing does not abort the rest.
+        """
+        logger.info("Starting current-session bill reconciliation")
+        session_id = await self.resolve_current_session_id()
         skip = 0
         take = 50
         synced = 0
+        failed = 0
+        seen_ids: list[int] = []
 
         while True:
-            data = await self._parliament.get_bills(skip=skip, take=take)
+            data = await self._parliament.get_bills(
+                skip=skip, take=take, session=session_id
+            )
             items = data.get("items") or []
             if not items:
                 break
             for item in items:
-                await self._upsert_bill(item)
-                await self._sync_stages(item["billId"])
-                synced += 1
+                bill_id = item.get("billId")
+                try:
+                    await self._upsert_bill(item)
+                    if bill_id is not None:
+                        await self._sync_stages(int(bill_id))
+                        seen_ids.append(int(bill_id))
+                    synced += 1
+                except Exception:
+                    failed += 1
+                    logger.exception("Failed to sync bill %s during reconciliation", bill_id)
             total = data.get("totalResults", 0)
             skip += take
             if skip >= total:
                 break
 
-        logger.info("Full bill sync complete — %d bills processed", synced)
+        logger.info(
+            "Current-session bill reconciliation complete — session=%s synced=%d failed=%d",
+            session_id,
+            synced,
+            failed,
+        )
+        return {
+            "session_id": session_id,
+            "synced": synced,
+            "failed": failed,
+            "bill_ids": seen_ids,
+        }
+
+    async def reconcile_missing_session_bills(self) -> dict:
+        """Backfill any current-session bill IDs that are absent from the DB.
+
+        Cheap completeness check for the 5-minute poll: list Parliament's
+        current-session IDs, compare with ours, and sync only the gaps.
+        """
+        session_id = await self.resolve_current_session_id()
+        if session_id is None:
+            logger.warning("Skipping missing-bill reconciliation — current session unknown")
+            return {"session_id": None, "missing": [], "synced": 0}
+
+        parliament_ids = set(await self._parliament.list_session_bill_ids(session_id))
+        db_ids = set(self._session_bill_ids(session_id))
+        missing = sorted(parliament_ids - db_ids)
+        synced = 0
+        for bill_id in missing:
+            try:
+                await self.sync_single_bill(bill_id)
+                synced += 1
+            except Exception:
+                logger.exception("Failed to backfill missing bill %d", bill_id)
+        if missing:
+            logger.info(
+                "Backfilled %d/%d missing current-session bills: %s",
+                synced,
+                len(missing),
+                missing,
+            )
+        return {
+            "session_id": session_id,
+            "parliament_count": len(parliament_ids),
+            "db_count": len(db_ids),
+            "missing": missing,
+            "synced": synced,
+        }
 
     async def sync_bills_from_rss(self) -> list[int]:
         """Poll RSS feed and re-sync only recently updated bills. Returns the IDs
@@ -69,20 +152,50 @@ class BillSyncService:
             except Exception:
                 logger.exception("Failed to sync bill %d from RSS", bill_id)
 
-        logger.info("RSS poll complete — %d bills checked", len(bill_ids))
+        logger.info("RSS poll complete — %d/%d bills synced", len(synced_ids), len(bill_ids))
         return synced_ids
 
-    async def get_active_bill_ids(self) -> list[int]:
-        """Bill IDs currently in progress — not yet an Act, not defeated, not withdrawn."""
+    def _session_bill_ids(self, session_id: int) -> list[int]:
         result = (
             self._db.table("bills")
-            .select("id")
+            .select("id, included_session_ids, introduced_session_id")
+            .execute()
+        )
+        ids: list[int] = []
+        for row in result.data or []:
+            included = row.get("included_session_ids") or []
+            if session_id in included or row.get("introduced_session_id") == session_id:
+                ids.append(row["id"])
+        return ids
+
+    async def get_active_bill_ids(self) -> list[int]:
+        """Bill IDs currently in progress in the current session.
+
+        Prior-session bills that lapsed when Parliament moved on stay in the
+        table for history, but Parliament never marks them withdrawn — so
+        "active" is scoped to the current session as well as the usual
+        not-act / not-defeated / not-withdrawn flags.
+        """
+        session_id = await self.resolve_current_session_id()
+        query = (
+            self._db.table("bills")
+            .select("id, included_session_ids, introduced_session_id")
             .eq("is_act", False)
             .eq("is_defeated", False)
             .is_("bill_withdrawn", "null")
-            .execute()
         )
-        return [row["id"] for row in (result.data or [])]
+        result = query.execute()
+        ids: list[int] = []
+        for row in result.data or []:
+            if session_id is None:
+                ids.append(row["id"])
+                continue
+            included = row.get("included_session_ids") or []
+            if session_id in included or (
+                not included and row.get("introduced_session_id") == session_id
+            ):
+                ids.append(row["id"])
+        return ids
 
     async def sync_single_bill(self, bill_id: int) -> None:
         bill_data = await self._parliament.get_bill(bill_id)
@@ -91,6 +204,9 @@ class BillSyncService:
 
     async def _upsert_bill(self, data: dict) -> None:
         current_stage = data.get("currentStage") or {}
+        included = data.get("includedSessionIds") or []
+        if not included and data.get("introducedSessionId") is not None:
+            included = [data.get("introducedSessionId")]
         row = {
             "id": data["billId"],
             "short_title": data.get("shortTitle"),
@@ -103,6 +219,7 @@ class BillSyncService:
             "is_defeated": data.get("isDefeated", False),
             "bill_withdrawn": data.get("billWithdrawn"),
             "introduced_session_id": data.get("introducedSessionId"),
+            "included_session_ids": included,
             "bill_type_id": data.get("billTypeId"),
             "summary": data.get("summary"),
             "parliament_last_update": data.get("lastUpdate"),
@@ -115,7 +232,7 @@ class BillSyncService:
             stages = await self._parliament.get_bill_stages(bill_id)
         except Exception:
             logger.exception("Failed to fetch stages for bill %d", bill_id)
-            return
+            raise
 
         for stage in stages:
             stage_row = {
