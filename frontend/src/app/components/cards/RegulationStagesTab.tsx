@@ -13,7 +13,7 @@ function DivisionLine({ division }: { division: NonNullable<ReturnType<typeof mo
     return <p className="stages-tab__division font-mono">No vote — the objection period lapsed without a division</p>;
   }
   if (division.status === 'nod') {
-    return <p className="stages-tab__division font-mono">Agreed without a division</p>;
+    return <p className="stages-tab__division font-mono">Agreed without a vote</p>;
   }
   return (
     <p className="stages-tab__division font-mono">

@@ -31,8 +31,9 @@ export interface ParliamentDivision {
   division_number: number | null;
 }
 
-/** A stage the bill has passed through (or is currently at). `divisions` is
- *  empty when the stage was agreed without one — "on the nod". */
+/** A stage the bill has passed through (or is currently at).
+ *  `division_outcome` is null until the division sync has searched the stage.
+ *  `agreed_without_vote` is true only after that search found no division. */
 export interface ParliamentBillStage {
   id: number;
   stage_name: string | null;
@@ -41,7 +42,12 @@ export interface ParliamentBillStage {
   last_update: string | null;
   sittings: string[];
   divisions: ParliamentDivision[];
+  division_outcome?: 'division' | 'no_division' | null;
+  agreed_without_vote?: boolean;
 }
+
+/** @deprecated Use ParliamentBillStage. Kept so older references still type-check. */
+export type ParliamentBillResult = ParliamentBillStage;
 
 export type BillStatus = 'active' | 'completed' | 'defeated' | 'withdrawn';
 

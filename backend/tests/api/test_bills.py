@@ -152,6 +152,8 @@ def test_get_bill_stages_returns_list_with_divisions(test_client) -> None:
     # Agreed without a division — the stage is still present, just with no divisions.
     assert data[1]["stage_name"] == "Committee Stage"
     assert data[1]["divisions"] == []
+    assert data[0]["division_outcome"] == "division"
+    assert data[0]["agreed_without_vote"] is False
 
 
 def test_trigger_sync_returns_message(test_client) -> None:

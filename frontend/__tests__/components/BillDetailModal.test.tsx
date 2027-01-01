@@ -103,7 +103,7 @@ describe('BillDetailModal', () => {
     // The bill's raw current stage name appears among the reached stages.
     expect(within(stages).getAllByText('Second Reading').length).toBeGreaterThan(0);
     // Every entry states how it was settled — a division tally or "on the nod".
-    expect(within(stages).getAllByText(/Division —|Agreed without a division/).length).toBeGreaterThan(0);
+    expect(within(stages).getAllByText(/Division —|Agreed without a vote/).length).toBeGreaterThan(0);
     // And what the AI panel made of the bill at that point.
     expect(within(stages).getAllByText(/AI panel at this stage/).length).toBeGreaterThan(0);
   });

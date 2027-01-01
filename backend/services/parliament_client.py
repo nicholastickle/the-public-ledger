@@ -154,7 +154,8 @@ class ParliamentClient:
     ) -> list[dict]:
         params: dict = {"take": take}
         if search_term:
-            params["searchTerm"] = search_term
+            # Commons Votes ignores a bare `searchTerm`; the nested name is required.
+            params["queryParameters.searchTerm"] = search_term
         if from_date:
             params["queryParameters.startDate"] = from_date.isoformat()
         if to_date:

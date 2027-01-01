@@ -17,6 +17,17 @@ def _map_procedure(name: str | None) -> str:
     lowered = name.lower()
     if "super" in lowered and "affirmative" in lowered:
         return "super-affirmative"
+    # These procedures need more than a single approval motion, so they share
+    # the super-affirmative bucket the frontend already understands.
+    if any(
+        token in lowered
+        for token in (
+            "enhanced affirmative",
+            "legislative reform",
+            "remedial order",
+        )
+    ):
+        return "super-affirmative"
     if "affirmative" in lowered:
         return "affirmative"
     if "negative" in lowered:

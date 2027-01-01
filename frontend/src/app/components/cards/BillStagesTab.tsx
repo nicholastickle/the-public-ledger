@@ -33,7 +33,7 @@ export default function BillStagesTab({ bill }: Props) {
               </div>
               <p className="stages-tab__division font-mono">
                 {stage.division.status === 'nod'
-                  ? 'Agreed without a division'
+                  ? 'Agreed without a vote'
                   : `Division — ${stage.division.for} Ayes · ${stage.division.against} Noes`}
               </p>
               <p className="stages-tab__ai">
