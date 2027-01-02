@@ -182,8 +182,12 @@ describe('BillDetailModal', () => {
     for (const report of reportStages) {
       expect(report.closest('li')).toHaveAttribute('data-state', 'done');
     }
+    expect(within(details).queryByText('Programme motion')).not.toBeInTheDocument();
+    expect(within(details).getByText('Consideration of amendments')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Stages' }));
-    expect(within(screen.getByRole('tabpanel', { name: 'Stages' })).getByText('Awaiting Royal Assent')).toBeInTheDocument();
+    const stages = screen.getByRole('tabpanel', { name: 'Stages' });
+    expect(within(stages).getByText('Awaiting Royal Assent')).toBeInTheDocument();
+    expect(within(stages).getAllByText('Programme motion').length).toBeGreaterThan(0);
   });
 
   it('offers only the Details and Stages tabs', () => {
