@@ -36,4 +36,10 @@ describe('HeroFrameNav', () => {
     expect(screen.getByRole('button', { name: /open menu/i })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getAllByRole('link', { name: 'Bills' }).length).toBe(1);
   });
+
+  it('opens the AI voting principles', () => {
+    render(<HeroFrameNav />);
+    fireEvent.click(screen.getByRole('button', { name: 'AI voting principles' }));
+    expect(screen.getByRole('dialog', { name: 'AI voting principles' })).toBeInTheDocument();
+  });
 });

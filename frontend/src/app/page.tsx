@@ -2,6 +2,7 @@ import HeroSection from './components/hero/HeroSection';
 import DepartureBoardSection from './components/board/DepartureBoardSection';
 import RegulationBoardSection from './components/board/RegulationBoardSection';
 import Footer from './components/navigation/Footer';
+import { BillVotesProvider } from './lib/BillVotesContext';
 import { fetchAllBills, fetchAllRegulations } from './lib/api';
 
 export default async function Home() {
@@ -13,8 +14,10 @@ export default async function Home() {
   return (
     <>
       <main>
-        <HeroSection />
-        <DepartureBoardSection bills={bills} />
+        <BillVotesProvider>
+          <HeroSection bills={bills} regulations={regulations} />
+          <DepartureBoardSection bills={bills} />
+        </BillVotesProvider>
         <RegulationBoardSection regulations={regulations} />
       </main>
       <Footer />

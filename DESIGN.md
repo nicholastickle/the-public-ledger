@@ -14,14 +14,14 @@ The Public Ledger reads as a parliamentary ledger book at night — a chamber, n
 
 Two accent metals carry the ornamental system: **gold** (`aged-gold` / `aged-gold-light`) is the site's default metal — hero frame, filigree corners, the Bill Board, nav, and footer. **Bronze/copper** (`#c08a4a` family) is a second, narrower palette used only to retheme the Regulation Board, switched via a `data-board-theme="bronze"` attribute that overrides a set of CSS custom properties (`--board-head-bg`, `--board-band-bg`, `--board-ornament`, `--board-bg`). Nothing else in the product uses bronze — it exists specifically to give the two boards a distinguishable identity while keeping the same chrome.
 
-Type has three voices, and their proportions matter: **Playfair Display** (serif, weight 700) is reserved for headline text only — the hero H1 and both board section H2s. **Geist Mono** is not a rare "eyebrow" accent here — it is the dominant voice of the working UI: table headers, stage bands, tally counts, timestamps, nav links, footer headings, and status badges are almost all mono, uppercase, tracked. **Geist** sans carries running prose (footer tagline, modal body copy) and is comparatively rare on the boards.
+Type has three voices, and their proportions matter: **Playfair Display** (serif, weight 700) is reserved for headline text only — the hero H1, the bill titles on the hero card, and both board section H2s. **Geist Mono** is not a rare "eyebrow" accent here — it is the dominant voice of the working UI: table headers, stage bands, tally counts, timestamps, nav links, footer headings, and status badges are almost all mono, uppercase, tracked. **Geist** sans carries running prose (footer tagline, modal body copy) and is comparatively rare on the boards.
 
-Decoration is real but narrower in scope than it may first appear: filigree corners and the Union Jack wax seal both belong to the hero only, not to every landmark surface. The boards' ornament is a gold/bronze hairline rule plus a vertical margin ornament (rule, diamond dividers, spine label) that only appears at very wide viewports (≥1680px). The crown mark is the one motif reused across hero nav and footer.
+Decoration is real but narrower in scope than it may first appear: filigree corners and the top-hatted bot belong to the hero only, not to every landmark surface. The boards' ornament is a gold/bronze hairline rule plus a vertical margin ornament (rule, diamond dividers, spine label) that only appears at very wide viewports (≥1680px). The crown mark is the one motif reused in the footer.
 
 **Key characteristics:**
 - `--color-ledger-bg` (`#122019`) is the primary surface for hero, Bill Board, footer. The Regulation Board uses its own near-black, `#1a1612` (bronze theme).
 - Parchment (`#FAF6ED`) and aged gold carry headline/body **text** on those dark surfaces — not backgrounds. `--color-parchment` is only a background inside the How It Works modal.
-- **Playfair Display**, weight 700, is the exclusive headline face — hero H1, both board H2s. Never used at body scale.
+- **Playfair Display**, weight 700, is the exclusive headline face — hero H1, hero card bill titles, both board H2s. Never used at body scale.
 - **Geist Mono**, uppercase, letter-spacing ~0.1–0.22em, is the default label voice across nav, table headers, stage bands, timestamps, and footer headings — far more pervasive than a typical "eyebrow-only" mono usage.
 - CTA and card shapes are sharp: `2px` radius on every button that actually ships (`.btn-vote-hero`, `.hero-nav-btn`, `.btn-ledger-*`), `4–8px` on table/card containers. No pill-shaped buttons render on the live site.
 - Elevation is bespoke per component (deep, dark, multi-layer box-shadows tuned per surface) rather than a single shared scale — see **Elevation** below.
@@ -41,7 +41,7 @@ Decoration is real but narrower in scope than it may first appear: filigree corn
 | `--color-forest-green-2` | `#2D6A4F` | Hover state for forest-green elements. |
 | `--color-aged-gold` | `#B8960C` | The default ornamental metal — hairline rules, filigree, eyebrow/label text, board chrome accents. |
 | `--color-aged-gold-light` | `#D4AF37` | Higher-key gold — wax-seal rings, "Active" status color, voted-badge accents. |
-| `--color-seal-red` | `#8B1A1A` | Wax-seal base color (hero Union Jack seal SVG only). |
+| `--color-seal-red` | `#8B1A1A` | Wax-seal base color (reserved; the seal is no longer rendered). |
 | Bronze ornament | `#c08a4a` | `--board-ornament` under `data-board-theme="bronze"` — the Regulation Board's gold-equivalent. |
 
 ### Bill / regulation status colors
@@ -71,7 +71,7 @@ Inside the How It Works modal, body copy uses warm dark brown (`#4A3C2A`) rather
 
 Loaded in `frontend/src/app/layout.tsx` via `next/font/google`:
 
-1. **Playfair Display** (`--font-playfair` → Tailwind `font-display`) — headline face only: the hero H1 (`.ledger-headline`) and both board section H2s. Weight 700 exclusively on marketing/landmark surfaces; the modal also sets Playfair inline for its title. Never render body copy in Playfair.
+1. **Playfair Display** (`--font-playfair` → Tailwind `font-display`) — headline face only: the hero H1 (`.ledger-headline`), the hero card bill titles (`.hero-slide__title`) and both board section H2s. Weight 700 exclusively on marketing/landmark surfaces; the modal also sets Playfair inline for its title. Never render body copy in Playfair.
 2. **Geist** (`--font-geist-sans` → `font-sans`) — running prose: footer tagline, modal body paragraphs, read-more copy. The body default (`body { font-family: var(--font-sans) }`).
 3. **Geist Mono** (`--font-geist-mono` → `font-mono`) — the dominant label voice: table column headers, stage-band labels, tally counts, timestamps/dates, nav links (`.ledger-nav-link`, `.hero-nav-link`), footer column headings, status/voted badges. Uppercase, letter-spacing typically `0.1em`–`0.22em`. Treat mono as the default UI-chrome voice on the boards, not a rare accent reserved for short eyebrows.
 
@@ -79,7 +79,7 @@ Loaded in `frontend/src/app/layout.tsx` via `next/font/google`:
 
 | Token | Face | Size | Line height | Letter spacing | Use |
 |---|---|---|---|---|---|
-| `text-display-xl` | Playfair (via `.ledger-headline`, size set inline per-component with `clamp()`) | ~48px+ (hero uses `clamp(2.4rem, 4.6vw, 4.2rem)`) | tight (1.04–1.1) | negative | Hero H1. |
+| `text-display-xl` | Playfair (via `.ledger-headline`, size set inline per-component with `clamp()`) | ~48px+ (hero uses `--hero-h1` on `.hero-split`: 30–46px phones, 52–72px tablets, 42–88px side by side) | tight (1.04–1.1) | negative | Hero H1. |
 | `text-display-lg` | Playfair / `.ledger-headline` | 32px | 40px | −1.28px | Board section H2s. |
 | `text-display-md` | Playfair | 24px | 32px | −0.96px | Card/step headings where used. |
 | `text-body-lg` | Geist | 18px | 28px | 0 | Lead paragraphs (modal). |
@@ -90,7 +90,7 @@ Loaded in `frontend/src/app/layout.tsx` via `next/font/google`:
 
 ### Principles
 
-- **Playfair is headline-only, and headline-only means exactly two places today**: the hero H1 and the two board H2s (`.ledger-headline`). Don't reach for it elsewhere without a reason.
+- **Playfair is headline-only, and headline-only means three places today**: the hero H1, the bill titles on the hero card (22/28 phones, 28/34 up), and the two board H2s (`.ledger-headline`). Don't reach for it elsewhere without a reason.
 - **Mono is the default working voice of the boards** — not an occasional eyebrow. Any new label, timestamp, stage tag, or status chip on a board surface should default to `font-mono`, uppercase, tracked, matching the existing table/nav/footer pattern.
 - **Sentence-case Playfair headlines**, weight 700 only — never 400.
 - Body copy is parchment-tinted (via opacity) on dark surfaces, and warm brown (`#4A3C2A`) only inside the parchment-background modal.
@@ -102,7 +102,7 @@ Loaded in `frontend/src/app/layout.tsx` via `next/font/google`:
 Base unit 4px, defined in `globals.css` `@theme`: `xxs` 4px · `xs` 8px · `sm` 12px · `md` 16px · `lg` 24px · `xl` 32px · `2xl` 40px · `3xl` 48px · `4xl` 64px · `5xl` 96px · `6xl` 128px · `section` 192px. These map to `p-*`/`m-*`/`gap-*`/`w-*`/`h-*` utilities per the Tailwind v4 mapping below.
 
 **Actual section padding in production is tighter than the token names suggest** — don't assume every section reaches for `5xl`/`section`:
-- Hero: `py-xl lg:py-3xl` (32px → 48px).
+- Hero: the section is one screen tall (`min-h-svh`); frame padding is `px-md py-sm`, `sm:p-lg`, `xl:px-3xl xl:py-xl`.
 - Bill/Regulation Board: `pt-2xl lg:pt-3xl pb-3xl lg:pb-4xl` (40px/48px top, 48px/64px bottom).
 - Footer: `py-4xl` (64px).
 
@@ -122,8 +122,9 @@ The real breakpoint system is Tailwind v4's defaults, used sparingly — no cust
 | (base) | < 640px | Mobile: board table gives way to `.ledger-card` stacked cards; hero stacks. |
 | `sm:` | ≥ 640px | The primary breakpoint used throughout hero, boards, footer. |
 | `lg:` | ≥ 1024px | Secondary breakpoint for padding/grid bumps. |
+| `xl:` | ≥ 1280px | Hero nav swaps its menu button for the full link row; hero frame takes its full padding. |
 | `md:` (768px) | — | Effectively unused on the live landing page — don't assume a tablet-specific tier exists unless you add one deliberately. |
-| bespoke `@media` | 1680px, 1024px, 639px, 600px | Hand-written pixel breakpoints in `globals.css` for board-margin ornament visibility, table→card fallback, and a couple of legacy component rules. Prefer `sm:`/`lg:` for new work; only add a bespoke pixel breakpoint when a Tailwind tier genuinely doesn't fit. |
+| bespoke `@media` | 1680px, 1199px, 1024px, 679px, 639px, 600px | Hand-written pixel breakpoints in `globals.css` for board-margin ornament visibility, table→card fallback, and a couple of legacy component rules. Prefer `sm:`/`lg:` for new work; only add a bespoke pixel breakpoint when a Tailwind tier genuinely doesn't fit. |
 
 ### Table → card fallback
 
@@ -157,8 +158,8 @@ Tokens (`globals.css` `@theme`): `none` 0 · `xs` 4px · `sm` 6px · `md` 8px ·
 ## Ornamentation
 
 - **Filigree corners** (`FiligreeCorner`) — hero only, all four corners of the `.ledger-frame`. Not currently reused on the boards, footer, or modal.
-- **Union Jack wax seal** (`UnionJackSeal`, defined inline in `HeroSection.tsx`) — hero only, rendered once at 82px over the UK nations map. Never render smaller than 80px — the serrated-wax detail degrades below that.
-- **Crown ornament** (`CrownOrnament`) — the one motif reused across surfaces: hero nav logo, footer brand lockup, and the reserved `NavBar`.
+- **Hero bot** (`HeroBot`) — hero only: large beside the headline from 640px, small beside the wordmark on phones, never both. Drawn in three layers (ball, eyes, hat) that share one 14s glance cycle (up, down, left, right) plus a separate blink. The eyes lead and the hat follows. Still under `prefers-reduced-motion`.
+- **Crown ornament** (`CrownOrnament`) — footer brand lockup and the reserved `NavBar`.
 - **Gold/bronze hairline rules** — a single-pixel gradient rule (`transparent → accent 20% → accent 80% → transparent`) tops the footer and separates board sections; color follows the active board's metal (gold by default, bronze under `data-board-theme="bronze"`).
 - **Board margin ornament** (`.board-margin`, `BoardMargin` component) — a vertical rule, diamond dividers, and a spine label filling the flanking gutters beside a board. **Only visible at ≥1680px** — the gutter isn't wide enough below that. Purely decorative, no data dependency.
 - **Two-metal system** — gold (`aged-gold`) is default; the Regulation Board switches every ornamental color (head background, band background, ornament accent, board background) to bronze via `data-board-theme="bronze"`, which overrides `--board-head-bg`, `--board-band-bg`, `--board-ornament`, `--board-bg`. This swap is not cosmetic-only — it's how the two boards stay visually distinguishable while sharing identical structure.
@@ -170,7 +171,8 @@ Tokens (`globals.css` `@theme`): `none` 0 · `xs` 4px · `sm` 6px · `md` 8px ·
 
 All are sharp `2px` radius. No pill buttons render on the live site (see **Legacy & reserved assets**).
 
-- **`.btn-vote-hero`** — the hero's primary CTA ("Vote Now"). Forest-green background, parchment text, `1.5px` aged-gold border, inset gold ring + heavy dark drop shadow, uppercase, `clamp()`-scaled type. Carries the `voteGlow`/`voteSheen` shimmer animation (motion-reduced users get a static button).
+- **`.btn-vote-hero`** — the hero's primary CTA ("Vote now"). Forest-green background, parchment text, `1.5px` aged-gold border, inset gold ring + heavy dark drop shadow, sentence case. Full width and 56px tall on phones; 68px tall and centred under the headline from 640px. Takes focus to the current bill's vote buttons.
+- **`.hero-vote-btn`** — Aye and No on the hero card. Always identical in size, colour and weight: the design must not lean either way.
 - **`.hero-nav-btn`** (`--ghost` / `--solid` variants) — the hero's in-frame nav CTAs (Log In / Sign Up), dark-theme, 2px radius.
 - **`.btn-ledger-primary`** / **`.btn-ledger-secondary`** — forest-green-filled / transparent-with-gold-border CTA pair, used in the How It Works modal.
 - **`.btn-ledger-primary-sm`** / **`.btn-ledger-secondary-sm`** — compact (30px) versions for the reserved light `NavBar`.
@@ -185,9 +187,17 @@ The core content pattern for both the Bill Board and Regulation Board:
 - Status/tally cells (`TallyCell`, `OwnVoteCell`, `TallyHeader`) render the bill-status colors from the **Colors** table above.
 - Theme switch: wrap a board in `data-board-theme="bronze"` to retheme it; omit the attribute for the default gold board.
 
+### Hero bill card
+
+`HeroBillCarousel` turns through the first five bills on the Bill Board (`boardBills()` is the shared source, so the order always matches). Votes are shared with the board through `BillVotesProvider`.
+
+- **Surface:** square corners and a 2px `aged-gold` border to match `.ledger-frame`, over `rgba(18,32,25,0.45)` so the clock tower shows through. `.hero-video` frames the footage to put the clock in the card's clear space.
+- **Motion:** every card is mounted on one track and slides over 0.7s. All share one height, so the card never jumps. A 4px gold countdown bar across the top runs for 10s and turns the card when it ends. It pauses on hover, keyboard focus, the pause button or an open bill; with `prefers-reduced-motion` there is no rotation and no slide.
+- **Controls:** 44px gold chevrons either side from 640px; on phones they share the card's bottom row with pause, and a swipe also turns the card.
+
 ### Navigation
 
-- **`HeroFrameNav`** — the real, live homepage nav, folded into the top of the hero's `.ledger-frame` rather than a separate sticky bar. Dark theme: crown logo + wordmark, mono nav links (`#e8c840`), `.hero-nav-btn` auth CTAs, sound toggle, mobile menu.
+- **`HeroFrameNav`** — the real, live homepage nav, folded into the top of the hero's `.ledger-frame` rather than a separate sticky bar. Dark theme: wordmark (with the small bot on phones), mono nav links (`#e8c840`), `.hero-nav-btn` auth CTAs, sound toggle, mobile menu.
 - **`NavBar`** (reserved, not currently rendered) — a light, parchment-surfaced sticky bar (`bg-parchment`, forest-green ink, gold hairline border, mono category links) intended for future standalone inner pages (e.g. a dedicated `/bills` route) rather than the homepage. See **Legacy & reserved assets**.
 
 ### Footer
@@ -197,6 +207,7 @@ Dark `--color-ledger-bg` surface. Gold hairline top rule. Four-column link grid 
 ### Modals
 
 - **How It Works modal** — the one parchment-**background** surface on the site: `--color-parchment` fill with a repeating gold ruled-line pattern and a 3px forest-green top border. Body copy uses the warm-brown ink rule from **Typography**. Title set in Playfair.
+- **AI voting principles** (`AiPrinciplesModal`) — standard dark `Modal`. Its `data-modal-fit` child makes the panel fit its text instead of holding the tabbed modals' fixed height.
 - **`.ledger-modal-panel`** (bill/regulation detail modal) — dark, matches the board's active metal theme via `data-board-theme`.
 
 ## Legacy & reserved assets
@@ -208,6 +219,7 @@ Not everything defined in `globals.css` or `src/app/components` renders on the l
 - **Legacy neutral palette** (`--color-primary` `#171717`, `--color-canvas`, `--color-link` `#0070f3`, etc.) and the pill-button classes (`.btn-primary`, `.btn-secondary`, `.btn-primary-sm`, `.btn-secondary-sm`) — only consumer is the orphaned `StatsSection.tsx`. Don't use these tokens or classes for new ledger UI; they predate the dark-ledger direction.
 - **`shadow-level-1`…`shadow-level-5`** utilities — defined, unused. Follow the bespoke per-component pattern in **Elevation** instead.
 - **`.hero-atmosphere`** mesh-gradient utility — defined, unused on the current hero (which uses the parliament video + scrim instead).
+- **`UKNationsMap` / `NationFlag`** and `data/uk-nations.ts` — the former hero map. No longer rendered; kept with their tests in case the map returns elsewhere.
 - **`.kanban-*`**, **`.board-stage-section*`** — a parallel stage-grid/kanban card system defined in CSS; not confirmed wired into the current landing page boards (which render `.ledger-table`). Check current usage before building on these.
 
 If you're removing dead code as part of unrelated work, flag it rather than silently deleting — some of these (`NavBar`, the pill classes) look like they're mid-transition rather than abandoned.

@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import CrownOrnament from '../ornamental/CrownOrnament';
+import HeroBot from '../hero/HeroBot';
+import AiPrinciplesModal from '../hero/AiPrinciplesModal';
 import HowItWorksModal from '../how-it-works/HowItWorksModal';
 import SoundToggleButton from '../ui/SoundToggleButton';
 import SectionNavLink from './SectionNavLink';
@@ -20,17 +21,18 @@ const NAV_LINKS = [
 export default function HeroFrameNav() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
+  const [principlesOpen, setPrinciplesOpen] = useState(false);
 
   return (
-    <div className="relative flex items-center justify-between gap-md pb-sm mb-lg sm:pb-lg sm:mb-xl">
+    <div className="relative flex items-center justify-between gap-md mb-md xl:mb-lg">
       {/* Logo */}
       <Link href="/" className="hero-nav__logo" aria-label="The Public Ledger — home">
-        <CrownOrnament size={22} />
+        <HeroBot className="hero-nav__bot" />
         <span className="hero-nav__wordmark">The Public Ledger</span>
       </Link>
 
       {/* Desktop links */}
-      <nav className="hidden lg:flex items-center gap-sm" aria-label="Primary">
+      <nav className="hidden xl:flex items-center gap-sm mx-auto" aria-label="Primary">
         {NAV_LINKS.map((link) => (
           <SectionNavLink key={link.href} href={link.href} className="hero-nav-link">
             {link.label}
@@ -39,10 +41,13 @@ export default function HeroFrameNav() {
         <button type="button" className="hero-nav-link" onClick={() => setHowOpen(true)}>
           How it works
         </button>
+        <button type="button" className="hero-nav-link" onClick={() => setPrinciplesOpen(true)}>
+          AI voting principles
+        </button>
       </nav>
 
       {/* Desktop auth */}
-      <div className="hidden lg:flex items-center gap-sm">
+      <div className="hidden xl:flex items-center gap-sm">
         <Link href="/login" className="hero-nav-btn hero-nav-btn--ghost">Log In</Link>
         <Link href="/signup" className="hero-nav-btn hero-nav-btn--solid">Sign Up</Link>
       </div>
@@ -59,7 +64,7 @@ export default function HeroFrameNav() {
             indistinguishable "Close menu" control. */}
         <button
           type="button"
-          className="hero-nav__burger lg:hidden"
+          className="hero-nav__burger xl:hidden"
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={menuOpen}
           aria-hidden={menuOpen || undefined}
@@ -84,7 +89,7 @@ export default function HeroFrameNav() {
           click anywhere outside the panel. */}
       {menuOpen && (
         <div
-          className="hero-nav__menu-overlay lg:hidden"
+          className="hero-nav__menu-overlay xl:hidden"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setMenuOpen(false);
           }}
@@ -97,7 +102,7 @@ export default function HeroFrameNav() {
                 aria-label="The Public Ledger — home"
                 onClick={() => setMenuOpen(false)}
               >
-                <CrownOrnament size={22} />
+                <HeroBot className="hero-nav__bot" />
                 <span className="hero-nav__wordmark">The Public Ledger</span>
               </Link>
               <button
@@ -135,6 +140,17 @@ export default function HeroFrameNav() {
               >
                 How it works
               </button>
+              <button
+                type="button"
+                className="hero-nav-link text-left"
+                style={{ padding: '10px 12px' }}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setPrinciplesOpen(true);
+                }}
+              >
+                AI voting principles
+              </button>
             </nav>
             <div className="flex gap-xs mt-sm">
               <Link href="/login" className="hero-nav-btn hero-nav-btn--ghost flex-1" onClick={() => setMenuOpen(false)}>Log In</Link>
@@ -145,6 +161,7 @@ export default function HeroFrameNav() {
       )}
 
       <HowItWorksModal isOpen={howOpen} onClose={() => setHowOpen(false)} />
+      <AiPrinciplesModal isOpen={principlesOpen} onClose={() => setPrinciplesOpen(false)} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import type { ParliamentBill } from '../../types/parliament';
 import { generateAiVerdicts, aiAggregate, mockLastDivision, type GovVote } from '../../lib/mockVotes';
 import { billHouseLabel, billStageLabel } from '../../lib/billPassage';
 import { billDisplayTitle } from '../../lib/utils';
+import { useBillVotes } from '../../lib/BillVotesContext';
 import TallyHeader from './TallyHeader';
 import InfoTip from '../ui/InfoTip';
 import HouseBadge from '../ui/HouseBadge';
@@ -83,6 +84,17 @@ const DEMO_VOTES: Record<number, BillVotes> = {
   23: { shadowAyes:  9800, shadowNoes:  8600 },
   // 24 (Digital Markets (Amendment) Bill): withdrawn at First Reading — no tally yet
 };
+
+/** What the Bill Board lists, in the order it lists it. Shared with the hero,
+ *  whose rotating card shows the first few, so the two can't disagree. */
+export function boardBills(bills: ParliamentBill[]): { bills: ParliamentBill[]; votes: Record<number, BillVotes>; isDemo: boolean } {
+  const isDemo = bills.length === 0;
+  return {
+    bills: [...(isDemo ? DEMO_BILLS : bills)].sort((a, b) => a.id - b.id),
+    votes: isDemo ? DEMO_VOTES : {},
+    isDemo,
+  };
+}
 
 /* ── Helpers ────────────────────────────────────────────────────────────── */
 
@@ -206,16 +218,10 @@ export default function DepartureBoardSection({ bills }: Props) {
   const [clock, setClock] = useState('');
   const [date, setDate]   = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [votedMap, setVotedMap] = useState<Record<number, 'for' | 'against'>>({});
+  const { votedMap, castVote } = useBillVotes();
 
-  const isDemo  = bills.length === 0;
-  const display = isDemo ? DEMO_BILLS : bills;
-  const votes   = isDemo ? DEMO_VOTES : ({} as Record<number, BillVotes>);
-  const sorted  = [...display].sort((a, b) => a.id - b.id);
-  const selectedBill = selectedId != null ? display.find(b => b.id === selectedId) : undefined;
-
-  const castVote = (id: number, choice: 'for' | 'against') =>
-    setVotedMap(prev => ({ ...prev, [id]: choice }));
+  const { bills: sorted, votes, isDemo } = boardBills(bills);
+  const selectedBill = selectedId != null ? sorted.find(b => b.id === selectedId) : undefined;
 
   useEffect(() => {
     function tick() {

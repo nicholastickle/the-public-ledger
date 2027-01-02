@@ -15,7 +15,7 @@ interface Props {
 }
 
 /** House first, then the stage within that house — one status, not two. */
-function houseAndStage(bill: ParliamentBill): string {
+export function houseAndStage(bill: ParliamentBill): string {
   const house = billHouse(bill);
   const stage = stageLabel(bill);
   if (!house || house === '—') return stage;
