@@ -13,6 +13,16 @@
       "Bash(npm run test:run)",
       "Bash(npm run lint)",
       "Bash(npm run type-check)"
+    ],
+    "deny": [
+      "Read(./**/.env)",
+      "Read(./**/.env.local)",
+      "Read(./**/.env.*.local)",
+      "Read(./**/.env.development)",
+      "Read(./**/.env.production)",
+      "Read(./**/.env.preview)",
+      "Read(./**/.env.staging)",
+      "Read(./**/.env.test)"
     ]
   }
 }
