@@ -39,6 +39,7 @@ def test_apply_status_points_env_files_at_local_stack() -> None:
     assert "SUPABASE_URL=http://127.0.0.1:54321" in backend
     assert "SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres" in backend
     assert "BACKEND_URL=http://localhost:8000" in frontend
-    assert "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321" in frontend
+    assert "NEXT_PUBLIC_SITE_URL=http://localhost:3000" in frontend
+    assert "SUPABASE" not in frontend
     assert "supabase.co" not in backend
     assert "supabase.co" not in frontend

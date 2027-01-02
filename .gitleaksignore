@@ -1,0 +1,5 @@
+# Public local Supabase demo JWTs committed in .env.example at eabb2c3.
+# Not production credentials. Current .env.example files no longer contain them.
+eabb2c3e16402afaa7e4d1c877a21ff2db8eb7f7:backend/.env.example:jwt:17
+eabb2c3e16402afaa7e4d1c877a21ff2db8eb7f7:backend/.env.example:jwt:18
+eabb2c3e16402afaa7e4d1c877a21ff2db8eb7f7:frontend/.env.example:jwt:11

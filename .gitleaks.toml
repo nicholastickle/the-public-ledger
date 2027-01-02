@@ -1,0 +1,6 @@
+# Default gitleaks rules. Historical local-demo JWT fingerprints live in
+# .gitleaksignore so a full-history scan can pass without hiding new leaks.
+title = "the-public-ledger"
+
+[extend]
+useDefault = true

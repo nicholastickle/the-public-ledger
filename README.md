@@ -125,7 +125,7 @@ make dev
 
 `make reset` deletes local data only. It does not touch production.
 
-The example env files (`backend/.env.example` and `frontend/.env.example`) already point at localhost. `make dev` refreshes the local Supabase keys for you. Do not paste production keys into those files.
+The example env files (`backend/.env.example` and `frontend/.env.example`) list variable names only. `make dev` writes local values into `backend/.env` and `frontend/.env.local`. The frontend only needs `BACKEND_URL` and `NEXT_PUBLIC_SITE_URL`. Do not paste production keys into any env file, and do not run `vercel env pull` into this repo. This repository is public.
 
 ### Deploying the backend (Fly.io)
 
