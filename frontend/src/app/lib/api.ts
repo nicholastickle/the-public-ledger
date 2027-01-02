@@ -8,6 +8,23 @@ import type {
 
 const BACKEND_URL = process.env.BACKEND_URL ?? 'http://localhost:8000';
 
+/** Matches the backend list endpoints' maximum `take`. */
+const LIST_PAGE_SIZE = 100;
+/** Safety stop so a stuck full page cannot loop forever. */
+const LIST_MAX_PAGES = 50;
+
+async function fetchAllPages<T>(
+  fetchPage: (skip: number, take: number) => Promise<T[]>,
+): Promise<T[]> {
+  const all: T[] = [];
+  for (let page = 0; page < LIST_MAX_PAGES; page += 1) {
+    const batch = await fetchPage(page * LIST_PAGE_SIZE, LIST_PAGE_SIZE);
+    all.push(...batch);
+    if (batch.length < LIST_PAGE_SIZE) return all;
+  }
+  return all;
+}
+
 export async function fetchBills(params: {
   status?: BillStatus;
   house?: string;
@@ -29,6 +46,15 @@ export async function fetchBills(params: {
   } catch {
     return [];
   }
+}
+
+/** Every bill matching the filters, paging past the API's per-request cap. */
+export async function fetchAllBills(params: {
+  status?: BillStatus;
+  house?: string;
+  search?: string;
+} = {}): Promise<ParliamentBill[]> {
+  return fetchAllPages((skip, take) => fetchBills({ ...params, skip, take }));
 }
 
 export async function fetchBill(id: number): Promise<ParliamentBillDetail | null> {
@@ -74,4 +100,12 @@ export async function fetchRegulations(params: {
   } catch {
     return [];
   }
+}
+
+/** Every regulation matching the filters, paging past the API's per-request cap. */
+export async function fetchAllRegulations(params: {
+  status?: string;
+  procedure?: string;
+} = {}): Promise<ParliamentRegulation[]> {
+  return fetchAllPages((skip, take) => fetchRegulations({ ...params, skip, take }));
 }

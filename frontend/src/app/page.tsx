@@ -2,12 +2,12 @@ import HeroSection from './components/hero/HeroSection';
 import DepartureBoardSection from './components/board/DepartureBoardSection';
 import RegulationBoardSection from './components/board/RegulationBoardSection';
 import Footer from './components/navigation/Footer';
-import { fetchBills, fetchRegulations } from './lib/api';
+import { fetchAllBills, fetchAllRegulations } from './lib/api';
 
 export default async function Home() {
   const [bills, regulations] = await Promise.all([
-    fetchBills({ status: 'active', take: 24 }),
-    fetchRegulations({ take: 24 }),
+    fetchAllBills({ status: 'active' }),
+    fetchAllRegulations(),
   ]);
 
   return (
