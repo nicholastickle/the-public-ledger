@@ -24,6 +24,7 @@ build
 # misc
 .DS_Store
 *.pem
+*.key
 
 # debug
 npm-debug.log*
@@ -31,9 +32,13 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
+# env files in the repo root, frontend/, and backend/
+.env
+.env.*
+**/.env
+**/.env.*
 !.env.example
+!**/.env.example
 
 # vercel
 .vercel
@@ -59,3 +64,8 @@ frontend/public/videos/*.mov
 .local-dev/
 supabase/.temp/
 supabase/.branches/
+
+# Credential dumps
+credentials.json
+fly.secrets
+**/*secrets*.env

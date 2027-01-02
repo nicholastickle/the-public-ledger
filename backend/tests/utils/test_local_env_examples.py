@@ -3,18 +3,29 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def test_backend_env_example_points_at_local_supabase() -> None:
+def test_backend_env_example_lists_names_only() -> None:
     text = (ROOT / "backend" / ".env.example").read_text()
-    assert "SUPABASE_URL=http://127.0.0.1:54321" in text
-    assert "SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres" in text
-    assert "localhost:3000" in text
+    for name in (
+        "ENVIRONMENT",
+        "CORS_ORIGINS",
+        "PORT",
+        "ADMIN_API_KEY",
+        "SUPABASE_URL",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "SUPABASE_ANON_KEY",
+        "SUPABASE_DB_URL",
+    ):
+        assert f"{name}=" in text
+    assert "eyJ" not in text
     assert "supabase.co" not in text
     assert "fly.dev" not in text
 
 
-def test_frontend_env_example_points_at_local_backend() -> None:
+def test_frontend_env_example_lists_only_frontend_names() -> None:
     text = (ROOT / "frontend" / ".env.example").read_text()
-    assert "BACKEND_URL=http://localhost:8000" in text
-    assert "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321" in text
+    assert "BACKEND_URL=" in text
+    assert "NEXT_PUBLIC_SITE_URL=" in text
+    assert "SUPABASE" not in text
+    assert "eyJ" not in text
     assert "supabase.co" not in text
     assert "fly.dev" not in text

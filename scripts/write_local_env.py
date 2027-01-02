@@ -64,8 +64,7 @@ def apply_status(status: dict[str, str], backend_text: str, frontend_text: str) 
     backend = _upsert(backend, "SUPABASE_DB_URL", status["DB_URL"])
     frontend = frontend_text
     frontend = _upsert(frontend, "BACKEND_URL", "http://localhost:8000")
-    frontend = _upsert(frontend, "NEXT_PUBLIC_SUPABASE_URL", status["API_URL"])
-    frontend = _upsert(frontend, "NEXT_PUBLIC_SUPABASE_ANON_KEY", status["ANON_KEY"])
+    frontend = _upsert(frontend, "NEXT_PUBLIC_SITE_URL", "http://localhost:3000")
     return backend, frontend
 
 

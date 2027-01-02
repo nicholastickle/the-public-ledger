@@ -1,0 +1,27 @@
+# Secret files — keep these out of Agent, Tab, and @ mentions.
+# .env.example files stay readable so agents can see variable names.
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env*.example
+
+*.pem
+*.key
+**/*.pem
+**/*.key
+
+# Local CLI / runtime secret material
+supabase/.temp/
+supabase/.temp/**
+.local-dev/
+.vercel/
+**/.vercel/
+
+# Fly / credential dumps
+fly.secrets
+**/fly.secrets
+**/*secrets*.env
+credentials.json
+**/credentials.json
