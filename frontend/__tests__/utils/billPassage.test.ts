@@ -27,12 +27,17 @@ describe('bill passage from real stages', () => {
     expect(passage.otherStages.find(stage => stage.label === '1st reading')?.state).toBe('done');
     expect(passage.otherStages.find(stage => stage.label === '3rd reading')?.state).toBe('done');
     expect(passage.otherStages.find(stage => stage.label === 'Report stage')?.state).toBe('done');
-    expect(passage.amendmentStages.map(stage => stage.label)).toEqual([
-      'Consideration of Lords amendments',
-      'Consideration of Commons amendments and / or reasons',
-      'Consideration of Lords message',
+    expect(passage.originStages.map(stage => stage.label)).toEqual([
+      '1st reading',
+      '2nd reading',
+      'Committee stage',
+      'Report stage',
+      '3rd reading',
     ]);
-    expect(passage.amendmentStages.every(stage => stage.state === 'done')).toBe(true);
+    expect(passage.originStages.some(stage => stage.label === 'Programme motion')).toBe(false);
+    expect(passage.amendmentStages).toEqual([
+      { label: 'Consideration of amendments', state: 'done' },
+    ]);
     expect(passage.royalAssent).toEqual({ label: 'Awaiting Royal Assent', state: 'current' });
     expect(billStageLabel(bill)).toBe('Awaiting Royal Assent');
     expect(billHouseLabel(bill)).toBe('Both Houses');
@@ -57,6 +62,47 @@ describe('bill passage from real stages', () => {
     const report = stages.find(stage => stage.stage_name === 'Report stage' && stage.house === 'Commons')!;
     expect(divisionSummary(secondReading)).toBe('Agreed without a vote');
     expect(divisionSummary(report)).toMatch(/Division — 151 Ayes · 258 Noes/);
+  });
+
+  it('shows the standard main stages for a Lords bill that has only reached Committee stage', () => {
+    const bill = {
+      ...(bill4129 as ParliamentBill),
+      id: 4148,
+      originating_house: 'Lords',
+      current_house: 'Lords',
+      current_stage_name: 'Committee stage',
+      is_act: false,
+    };
+    const stages: ParliamentBillStage[] = [
+      { id: 1, stage_name: '1st reading', house: 'Lords', sort_order: 1, last_update: null, sittings: ['2026-06-11'], divisions: [], division_outcome: 'no_division', agreed_without_vote: true },
+      { id: 2, stage_name: '2nd reading', house: 'Lords', sort_order: 2, last_update: null, sittings: ['2026-12-11'], divisions: [], division_outcome: 'no_division', agreed_without_vote: true },
+      { id: 3, stage_name: 'Committee stage', house: 'Lords', sort_order: 3, last_update: null, sittings: [], divisions: [], division_outcome: null, agreed_without_vote: false },
+    ];
+    const passage = buildBillPassage(bill, stages, NOW);
+
+    expect(passage.originStages.map(stage => [stage.label, stage.state])).toEqual([
+      ['1st reading', 'done'],
+      ['2nd reading', 'done'],
+      ['Committee stage', 'current'],
+      ['Report stage', 'upcoming'],
+      ['3rd reading', 'upcoming'],
+    ]);
+    expect(passage.otherStages.map(stage => stage.state)).toEqual([
+      'upcoming',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+    ]);
+    expect(passage.amendmentStages[0]).toEqual({ label: 'Consideration of amendments', state: 'upcoming' });
+    expect(passage.royalAssent).toEqual({ label: 'Awaiting Royal Assent', state: 'upcoming' });
+  });
+
+  it('treats a Select Committee stage as the Commons Committee stage', () => {
+    const bill = bill4065 as ParliamentBill;
+    const stages = stages4065 as ParliamentBillStage[];
+    const passage = buildBillPassage(bill, stages, NOW);
+    expect(passage.originStages.find(stage => stage.label === 'Committee stage')?.state).toBe('done');
   });
 
   it('marks every stage of an Act, including Royal Assent, as done', () => {

@@ -19,6 +19,29 @@ export interface BillPassage {
 const PROCEDURAL = /programme motion|money resolution|ways and means|carry-over|allocation of time|committal/i;
 const AMENDMENT = /consideration of|ping-pong|lords message|commons amendments|lords amendments/i;
 
+/** The main stages bills.parliament.uk always shows for each House, including
+ *  stages the bill has not reached yet. */
+export const MAIN_HOUSE_STAGES = [
+  '1st reading',
+  '2nd reading',
+  'Committee stage',
+  'Report stage',
+  '3rd reading',
+] as const;
+
+export function mainStageKey(stageName: string | null | undefined): (typeof MAIN_HOUSE_STAGES)[number] | null {
+  const name = (stageName ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!name) return null;
+  if (name.includes('1st reading') || name.includes('first reading')) return '1st reading';
+  if (name.includes('2nd reading') || name.includes('second reading')) return '2nd reading';
+  if (name.includes('3rd reading') || name.includes('third reading')) return '3rd reading';
+  // "Committal (to a Select Committee)" is procedural, not the Committee stage.
+  if (name.includes('committal')) return null;
+  if (name.includes('committee')) return 'Committee stage';
+  if (name.includes('report')) return 'Report stage';
+  return null;
+}
+
 export function houseName(value: string | null | undefined): 'Commons' | 'Lords' | null {
   if (value === 'Commons' || value === 'Lords') return value;
   return null;
@@ -92,19 +115,39 @@ export function billHouseLabel(bill: ParliamentBill): string {
   return bill.current_house ?? '—';
 }
 
-function panelStages(
+function recordedMainStage(
+  stages: ParliamentBillStage[],
+  house: 'Commons' | 'Lords',
+  label: (typeof MAIN_HOUSE_STAGES)[number],
+): { stage: ParliamentBillStage; index: number } | null {
+  const index = stages.findIndex(stage => houseName(stage.house) === house && mainStageKey(stage.stage_name) === label);
+  if (index === -1) return null;
+  return { stage: stages[index], index };
+}
+
+function markPassageStates(done: boolean[]): PassageStageState[] {
+  if (done.every(Boolean)) return done.map(() => 'done');
+  const current = done.findIndex(value => !value);
+  return done.map((value, index) => (value ? 'done' : index === current ? 'current' : 'upcoming'));
+}
+
+function houseStageDone(
   stages: ParliamentBillStage[],
   bill: ParliamentBill,
   house: 'Commons' | 'Lords',
-  now: Date,
-): PassageStage[] {
-  return stages
-    .map((stage, index) => ({ stage, index }))
-    .filter(({ stage }) => houseName(stage.house) === house && !isRoyalAssent(stage.stage_name) && !isAmendmentStage(stage.stage_name))
-    .map(({ stage, index }) => {
-      const state = stageState(stages, index, bill, now);
-      return { label: displayStageLabel(stage, bill, state), state };
-    });
+  label: (typeof MAIN_HOUSE_STAGES)[number],
+  today: string,
+): boolean {
+  if (bill.is_act) return true;
+  const recorded = recordedMainStage(stages, house, label);
+  if (recorded && stageCompleted(stages, recorded.index, bill, today)) return true;
+  // A later main stage in the same House means this one is finished, even if
+  // the earlier stage row has not been written yet.
+  const later = MAIN_HOUSE_STAGES.slice(MAIN_HOUSE_STAGES.indexOf(label) + 1);
+  return later.some(next => {
+    const nextRecorded = recordedMainStage(stages, house, next);
+    return nextRecorded != null && stageCompleted(stages, nextRecorded.index, bill, today);
+  });
 }
 
 export function buildBillPassage(
@@ -115,35 +158,43 @@ export function buildBillPassage(
   const ordered = [...stages].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   const origin: 'Commons' | 'Lords' = bill.originating_house === 'Lords' ? 'Lords' : 'Commons';
   const other: 'Commons' | 'Lords' = origin === 'Commons' ? 'Lords' : 'Commons';
+  const today = todayIso(now);
 
-  const amendmentStages = ordered
+  const originDone = MAIN_HOUSE_STAGES.map(label => houseStageDone(ordered, bill, origin, label, today));
+  const otherDone = MAIN_HOUSE_STAGES.map(label => houseStageDone(ordered, bill, other, label, today));
+
+  const amendmentRecords = ordered
     .map((stage, index) => ({ stage, index }))
-    .filter(({ stage }) => isAmendmentStage(stage.stage_name))
-    .map(({ stage, index }) => {
-      const state = stageState(ordered, index, bill, now);
-      return { label: displayStageLabel(stage, bill, state), state };
-    });
-
+    .filter(({ stage }) => isAmendmentStage(stage.stage_name));
   const royalIndex = ordered.findIndex(stage => isRoyalAssent(stage.stage_name));
-  let royalAssent: PassageStage;
-  if (royalIndex === -1) {
-    royalAssent = {
-      label: bill.is_act ? 'Royal Assent' : 'Awaiting Royal Assent',
-      state: bill.is_act ? 'done' : 'upcoming',
-    };
-  } else {
-    const state = stageState(ordered, royalIndex, bill, now);
-    royalAssent = { label: displayStageLabel(ordered[royalIndex], bill, state), state };
-  }
+  const housesDone = originDone.every(Boolean) && otherDone.every(Boolean);
+  const amendmentsDone = bill.is_act
+    || (royalIndex !== -1 && stageCompleted(ordered, royalIndex, bill, today))
+    || (amendmentRecords.length > 0 && amendmentRecords.every(({ index }) => stageCompleted(ordered, index, bill, today)) && isRoyalAssent(bill.current_stage_name));
+  const royalDone = bill.is_act || (royalIndex !== -1 && stageCompleted(ordered, royalIndex, bill, today));
+
+  const sequenceDone = [...originDone, ...otherDone, housesDone && amendmentsDone, royalDone];
+  // Consideration of amendments stays upcoming until both Houses have finished
+  // their main stages, even if an amendment row has not been created yet.
+  if (!housesDone) sequenceDone[sequenceDone.length - 2] = false;
+  const sequenceStates = markPassageStates(sequenceDone);
+
+  const originStates = sequenceStates.slice(0, MAIN_HOUSE_STAGES.length);
+  const otherStates = sequenceStates.slice(MAIN_HOUSE_STAGES.length, MAIN_HOUSE_STAGES.length * 2);
+  const amendmentState = sequenceStates[sequenceStates.length - 2];
+  const royalState = sequenceStates[sequenceStates.length - 1];
+
+  const royalAssent: PassageStage = {
+    label: royalState === 'done' || bill.is_act ? 'Royal Assent' : 'Awaiting Royal Assent',
+    state: royalState,
+  };
 
   return {
     origin,
     other,
-    originStages: panelStages(ordered, bill, origin, now),
-    otherStages: panelStages(ordered, bill, other, now),
-    amendmentStages: amendmentStages.length > 0
-      ? amendmentStages
-      : [{ label: 'Consideration of amendments', state: royalAssent.state === 'done' ? 'done' : 'upcoming' }],
+    originStages: MAIN_HOUSE_STAGES.map((label, index) => ({ label, state: originStates[index] })),
+    otherStages: MAIN_HOUSE_STAGES.map((label, index) => ({ label, state: otherStates[index] })),
+    amendmentStages: [{ label: 'Consideration of amendments', state: amendmentState }],
     royalAssent,
   };
 }
