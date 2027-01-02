@@ -629,15 +629,10 @@ body {
   /* Warm parchment-tinted gradient — keeps the parliament video visible
      while guaranteeing legibility for the countdown + CTA on the left. */
   .hero-video-scrim {
-    background:
-      linear-gradient(105deg,
-        rgba(12, 22, 16, 0.82) 0%,
-        rgba(12, 22, 16, 0.62) 34%,
-        rgba(12, 22, 16, 0.28) 58%,
-        rgba(12, 22, 16, 0.12) 100%),
-      radial-gradient(120% 80% at 15% 30%,
-        rgba(27, 67, 50, 0.35),
-        transparent 60%);
+    background: linear-gradient(100deg,
+        rgba(12, 22, 16, 0.9) 0%,
+        rgba(12, 22, 16, 0.74) 45%,
+        rgba(12, 22, 16, 0.4) 100%);
   }
 
   /* Dark fade at the top of the frame so nav stays legible over bright sky */
@@ -802,129 +797,506 @@ body {
     border-bottom: 1px solid rgba(184, 150, 12, 0.25);
   }
 
-  /* ── Vote countdown ──────────────────────────────────────────────── */
-  .vote-countdown {
-    display: flex;
-    align-items: stretch;
-    gap: clamp(4px, 1vw, 14px);
-    flex-wrap: nowrap;
+  /* ── Hero composition ────────────────────────────────────────────── */
+  /* Headline size drives the copy column: the lede measure and the bot are
+     both set from it, so they keep their places as it scales. */
+  .hero-split {
+    --hero-h1: clamp(30px, 9.2vw, 46px);
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 24px;
   }
 
-  .vote-countdown__unit {
+  .hero-copy {
+    position: relative;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: clamp(8px, 1.4vw, 18px) clamp(8px, 1.6vw, 22px);
-    /* fixed width (not min-width) so tiles never resize as Playfair digits change */
-    width: clamp(64px, 9vw, 122px);
-    flex: none;
-    background: rgba(18, 40, 30, 0.5);
-    border: 1px solid rgba(184, 150, 12, 0.55);
-    border-radius: 2px;
-    box-shadow:
-      inset 0 0 0 3px rgba(184, 150, 12, 0.1),
-      0 6px 20px rgba(0, 0, 0, 0.35);
-    -webkit-backdrop-filter: blur(3px);
-    backdrop-filter: blur(3px);
+    gap: 12px;
   }
 
-  .vote-countdown__num {
-    font-family: var(--font-display), Georgia, serif;
-    font-weight: 700;
-    font-size: clamp(2.3rem, 6vw, 5rem);
-    line-height: 1;
-    letter-spacing: -0.02em;
-    color: #faf6ed;
-    font-variant-numeric: tabular-nums;
-    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+  .hero-copy__headline {
+    color: var(--color-parchment);
+    font-size: var(--hero-h1);
+    line-height: 1.04;
+    white-space: nowrap;
   }
 
-  .vote-countdown__label {
-    font-family: var(--font-mono), monospace;
-    text-transform: uppercase;
-    font-size: clamp(9px, 0.9vw, 12px);
-    font-weight: 500;
-    letter-spacing: 0.18em;
-    color: #d4af37;
+  .hero-copy__lede {
+    color: var(--color-parchment);
+    font-size: 16px;
+    line-height: 24px;
   }
 
-  .vote-countdown__sep {
-    align-self: center;
-    font-family: var(--font-display), Georgia, serif;
-    font-size: clamp(1.4rem, 3.6vw, 3rem);
-    color: rgba(212, 175, 55, 0.7);
-    line-height: 1;
-    padding-bottom: 0.4em;
+  .hero-copy__lede strong {
+    font-weight: 600;
+    color: #e8c840;
   }
 
-  .vote-countdown--live {
-    padding: clamp(12px, 2vw, 24px) clamp(16px, 3vw, 36px);
-    background: rgba(18, 40, 30, 0.55);
-    border: 1px solid rgba(184, 150, 12, 0.55);
-    border-radius: 2px;
+  .hero-copy__bot {
+    display: none;
   }
 
-  .vote-countdown__livetext {
-    font-family: var(--font-display), Georgia, serif;
-    font-weight: 700;
-    font-size: clamp(1.8rem, 4vw, 3.4rem);
-    color: #faf6ed;
-    line-height: 1.05;
+  .hero-nav__bot {
+    width: 30px;
+    height: auto;
+    margin: -6px 0;
   }
 
-  /* ── Giant hero "Vote Now" CTA ───────────────────────────────────── */
   .btn-vote-hero {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 14px;
+    min-height: 56px;
+    margin-top: 4px;
+    padding: 0 32px;
     background-color: var(--color-forest-green);
-    color: #faf6ed;
+    color: var(--color-parchment);
     font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 20px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    font-size: clamp(1.1rem, 2.1vw, 1.65rem);
-    padding: clamp(16px, 1.9vw, 24px) clamp(30px, 4vw, 60px);
-    border: 1.5px solid var(--color-aged-gold);
+    border: 1.5px solid var(--color-aged-gold-light);
     border-radius: 2px;
     box-shadow:
       inset 0 0 0 3px rgba(184, 150, 12, 0.14),
       0 12px 34px rgba(0, 0, 0, 0.42);
     cursor: pointer;
-    text-decoration: none;
-    position: relative;
-    overflow: hidden;
-    transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
-  }
-
-  .btn-vote-hero::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -60%;
-    width: 40%;
-    height: 100%;
-    background: linear-gradient(100deg,
-        transparent,
-        rgba(250, 246, 237, 0.35),
-        transparent);
-    transform: skewX(-18deg);
+    transition: background-color 0.18s ease;
   }
 
   .btn-vote-hero:hover {
     background-color: var(--color-forest-green-2);
-    transform: translateY(-2px);
-    box-shadow:
-      inset 0 0 0 3px rgba(184, 150, 12, 0.2),
-      0 18px 44px rgba(0, 0, 0, 0.5);
   }
 
-  .btn-vote-hero:focus-visible {
-    outline: 2px solid var(--color-aged-gold-light);
-    outline-offset: 3px;
+  .btn-vote-hero:focus-visible,
+  .hero-vote-btn:focus-visible,
+  .hero-slide__voted:focus-visible,
+  .hero-slide__title button:focus-visible,
+  .hero-carousel__arrow:focus-visible,
+  .hero-carousel__pause:focus-visible {
+    outline: 2px solid #e8c840;
+    outline-offset: 2px;
+  }
+
+  /* The clock sits 59.5% across and 42.1% down the 16:9 footage. These rules
+     size and shift the video so it lands in the card's clear space. */
+  .hero-video {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+    object-position: 59% center;
+  }
+
+  @media (max-width: 639px) {
+    .hero-video {
+      width: 240svh;
+      height: 135svh;
+      left: calc(100vw - 85px - 142.8svh);
+    }
+  }
+
+  @media (min-width: 640px) {
+    .hero-split {
+      --hero-h1: clamp(52px, 8.2vw, 72px);
+      gap: 40px;
+    }
+
+    .hero-copy {
+      width: min-content;
+      gap: 24px;
+    }
+
+    .hero-copy__lede {
+      max-width: calc(var(--hero-h1) * 7);
+      font-size: 20px;
+      line-height: 30px;
+    }
+
+    .hero-copy__bot {
+      display: block;
+      position: absolute;
+      left: calc(var(--hero-h1) * 7.35);
+      top: calc(var(--hero-h1) * 1.15);
+      width: calc(var(--hero-h1) * 2.05);
+      height: auto;
+    }
+
+    .hero-nav__bot {
+      display: none;
+    }
+
+    /* Centred under the headline, not pinned to its left edge. */
+    .btn-vote-hero {
+      align-self: center;
+      min-height: 68px;
+      margin-top: 12px;
+      padding: 0 60px;
+      font-size: 22px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .hero-split {
+      --hero-h1: clamp(42px, min(6.25vw - 22px, 4.7vw), 88px);
+      grid-template-columns: minmax(0, 1fr) clamp(480px, 38vw, 600px);
+      align-items: center;
+      align-content: stretch;
+      gap: 36px;
+    }
+  }
+
+  @media (min-width: 1280px) and (min-aspect-ratio: 7/5) {
+    .hero-video {
+      --video-w: calc((50vw + min(50vw, 950px) - 270px) / 0.595);
+      width: var(--video-w);
+      height: calc(var(--video-w) * 0.5625);
+      top: calc(50svh - 58px - var(--video-w) * 0.2368);
+    }
+  }
+
+  /* ── Hero bill carousel ──────────────────────────────────────────── */
+  .hero-carousel {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    touch-action: pan-y;
+  }
+
+  .hero-carousel__card {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    background: rgba(18, 32, 25, 0.45);
+    border: 2px solid var(--color-aged-gold);
+    box-shadow:
+      inset 0 0 0 4px rgba(184, 150, 12, 0.12),
+      0 24px 48px rgba(0, 0, 0, 0.45);
+  }
+
+  .hero-carousel__timer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: rgba(184, 150, 12, 0.25);
+  }
+
+  .hero-carousel__bar {
+    height: 100%;
+    background: #e8c840;
+    transform-origin: left;
+    animation: hero-countdown 10s linear forwards;
+  }
+
+  @keyframes hero-countdown {
+    to {
+      transform: scaleX(0);
+    }
+  }
+
+  .hero-carousel__window {
+    overflow: hidden;
+  }
+
+  /* All slides share one grid cell, so the card is always as tall as its
+     tallest bill and never jumps as it turns. */
+  .hero-carousel__track {
+    display: grid;
+    transition: transform 0.7s cubic-bezier(0.45, 0, 0.15, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-carousel__track {
+      transition: none;
+    }
+  }
+
+  .hero-slide {
+    grid-area: 1 / 1;
+    position: relative;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 16px 60px;
+  }
+
+  .hero-slide__head {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .hero-slide__head .bookmark-btn {
+    align-self: flex-start;
+    width: 44px;
+    height: 44px;
+    margin: -6px -12px 0 0;
+    color: #e8c840;
+  }
+
+  .hero-slide__head .bookmark-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .hero-slide__title {
+    font-family: var(--font-display), Georgia, serif;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-size: 22px;
+    line-height: 28px;
+  }
+
+  .hero-slide__title button {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    text-align: left;
+    color: var(--color-parchment);
+    cursor: pointer;
+  }
+
+  .hero-slide__title button:hover {
+    color: #e8c840;
+  }
+
+  .hero-slide__stage {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 15px;
+    line-height: 22px;
+    color: #e8c840;
+  }
+
+  .hero-tally {
+    width: 100%;
+    border-collapse: collapse;
+    color: var(--color-parchment);
+  }
+
+  .hero-tally th,
+  .hero-tally td {
+    padding: 5px 0;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 400;
+    text-align: left;
+  }
+
+  .hero-tally tbody tr {
+    border-block: 1px solid rgba(184, 150, 12, 0.35);
+  }
+
+  .hero-tally td,
+  .hero-tally thead th + th {
+    width: 76px;
+    text-align: center;
+    font-family: var(--font-mono), monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hero-tally thead th {
+    font-size: 14px;
+    font-weight: 500;
+    color: #e8c840;
+  }
+
+  .hero-tally .hero-tally__note {
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 15px;
+  }
+
+  .hero-slide__vote {
+    display: flex;
+    gap: 12px;
+  }
+
+  /* Aye and No are deliberately identical: the design must not lean either way. */
+  .hero-vote-btn {
+    flex: 1;
+    height: 52px;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--color-parchment);
+    background: rgba(250, 246, 237, 0.04);
+    border: 1.5px solid var(--color-aged-gold);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .hero-vote-btn:hover {
+    background: var(--color-forest-green);
+  }
+
+  .hero-slide__voted {
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 600;
+    color: #e8c840;
+  }
+
+  .hero-carousel__arrow,
+  .hero-carousel__pause {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #e8c840;
+    cursor: pointer;
+  }
+
+  /* Phones: the card keeps its full width, controls share its bottom row. */
+  .hero-carousel__arrow,
+  .hero-carousel__pause {
+    position: absolute;
+    bottom: 8px;
+    z-index: 1;
+  }
+
+  .hero-carousel__arrow--prev {
+    left: 8px;
+  }
+
+  .hero-carousel__arrow--next {
+    right: 8px;
+  }
+
+  .hero-carousel__pause {
+    left: calc(50% - 22px);
+  }
+
+  @media (min-width: 640px) {
+    .hero-slide {
+      gap: 20px;
+      padding: 28px 32px 32px;
+    }
+
+    .hero-slide__head {
+      min-height: 98px;
+      padding-right: 32px;
+    }
+
+    .hero-slide__title {
+      font-size: 28px;
+      line-height: 34px;
+    }
+
+    .hero-tally th,
+    .hero-tally td {
+      padding-block: 9px;
+    }
+
+    .hero-tally td {
+      font-size: 18px;
+    }
+
+    .hero-carousel__arrow {
+      position: static;
+    }
+
+    /* Beside the bookmark, outside the sliding area so it stays put. */
+    .hero-carousel__pause {
+      top: 22px;
+      right: 20px;
+      bottom: auto;
+      left: auto;
+    }
+
+    .hero-slide__head .bookmark-btn {
+      margin-right: 8px;
+    }
+  }
+
+  /* ── Hero bot ────────────────────────────────────────────────────── */
+  .hero-bot {
+    overflow: visible;
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+  }
+
+  .hero-bot__eye {
+    fill: #0d0d0d;
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: rotate(-14deg);
+  }
+
+  .hero-bot__head,
+  .hero-bot__eyes,
+  .hero-bot__hat {
+    transform-box: view-box;
+    transform-origin: 120px 205px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-bot__head {
+      animation: hero-bot-head 14s ease-in-out infinite;
+    }
+
+    .hero-bot__eyes {
+      animation: hero-bot-eyes 14s ease-in-out infinite;
+    }
+
+    /* A beat behind the eyes, so the hat reads as carried by the head. */
+    .hero-bot__hat {
+      animation: hero-bot-hat 14s ease-in-out 0.08s infinite;
+    }
+
+    .hero-bot__eye {
+      animation: hero-bot-blink 4.3s ease-in-out infinite;
+    }
+  }
+
+  /* One glance cycle: rest, up, down, left, right, rest. */
+  @keyframes hero-bot-eyes {
+    0%, 12% { transform: translate(0, 0); }
+    16%, 26% { transform: translate(-8px, -8px); }
+    31%, 41% { transform: translate(-6px, 38px); }
+    46%, 58% { transform: translate(-92px, 20px); }
+    64%, 76% { transform: translate(8px, 6px); }
+    81%, 100% { transform: translate(0, 0); }
+  }
+
+  @keyframes hero-bot-hat {
+    0%, 12% { transform: none; }
+    16%, 26% { transform: translate(-2px, -9px) rotate(-4deg); }
+    31%, 41% { transform: translate(2px, 1px) rotate(4deg); }
+    46%, 58% { transform: translateY(-3px) rotate(-10deg); }
+    64%, 76% { transform: translateY(-3px) rotate(12deg); }
+    81%, 100% { transform: none; }
+  }
+
+  @keyframes hero-bot-head {
+    0%, 12% { transform: none; }
+    16%, 26% { transform: translateY(-4px); }
+    31%, 41% { transform: translateY(4px); }
+    46%, 58% { transform: translateX(-4px); }
+    64%, 76% { transform: translateX(4px); }
+    81%, 100% { transform: none; }
+  }
+
+  @keyframes hero-bot-blink {
+    0%, 92%, 100% { transform: rotate(-14deg) scaleY(1); }
+    96% { transform: rotate(-14deg) scaleY(0.08); }
   }
 
   /* ── Interactive 3D UK nations map ───────────────────────────────── */
@@ -1010,44 +1382,6 @@ body {
     opacity: 1;
     outline: 2px solid var(--color-aged-gold-light);
     outline-offset: 3px;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .btn-vote-hero {
-      animation: voteGlow 2.8s ease-in-out infinite;
-    }
-
-    .btn-vote-hero::after {
-      animation: voteSheen 4.2s ease-in-out infinite;
-    }
-  }
-
-  @keyframes voteGlow {
-
-    0%,
-    100% {
-      box-shadow:
-        inset 0 0 0 3px rgba(184, 150, 12, 0.14),
-        0 12px 34px rgba(0, 0, 0, 0.42);
-    }
-
-    50% {
-      box-shadow:
-        inset 0 0 0 3px rgba(184, 150, 12, 0.24),
-        0 12px 34px rgba(0, 0, 0, 0.42),
-        0 0 0 4px rgba(184, 150, 12, 0.12);
-    }
-  }
-
-  @keyframes voteSheen {
-    0% {
-      left: -60%;
-    }
-
-    35%,
-    100% {
-      left: 130%;
-    }
   }
 
   @media (max-width: 640px) {
@@ -2034,10 +2368,10 @@ body {
     color: rgba(250, 246, 237, 0.55);
   }
 
-  /* Below the desktop breakpoint the bill number and House columns drop out, so
+  /* Below the width the full table needs, the bill number and House columns drop out, so
      the three tallies and the vote buttons — the columns a citizen actually acts
      on — stay on screen. */
-  @media (max-width: 1023px) {
+  @media (max-width: 1199px) {
     .ledger-table {
       min-width: 470px;
     }
@@ -2076,7 +2410,7 @@ body {
 
   /* On phones the tallies stack so each column narrows to a single count width,
      keeping the horizontal scroll to roughly one thumb-swipe. */
-  @media (max-width: 639px) {
+  @media (max-width: 679px) {
 
     /* The only width where the table can outgrow its container, so the only one
        that needs a scroll container — and with it, tooltips flipped back below
@@ -2144,7 +2478,7 @@ body {
     display: none;
   }
 
-  @media (max-width: 639px) {
+  @media (max-width: 679px) {
     .ledger-table__wrap {
       display: none;
     }
@@ -2234,7 +2568,6 @@ body {
     font-size: 10px;
     letter-spacing: 0.04em;
     color: rgba(250, 246, 237, 0.55);
-    white-space: nowrap;
   }
 
   .ledger-card__footer-item svg {
@@ -2352,6 +2685,12 @@ body {
     box-shadow:
       0 24px 64px rgba(0, 0, 0, 0.55),
       inset 0 0 0 1px rgba(184, 150, 12, 0.1);
+  }
+
+  /* For a short, single-view dialog: no tabs to hold steady, so fit the text. */
+  .ledger-modal-panel:has(> [data-modal-fit]) {
+    height: auto;
+    max-height: 88vh;
   }
 
   /* macOS hides overlay scrollbars until they are used; styling the WebKit
